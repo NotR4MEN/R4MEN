@@ -11524,7 +11524,7 @@ do
 		-- TIDAK memasang hook dan TIDAK menyentuh HarpoonAim / HarpoonFire, jadi menembak tetap manual & normal.
 		-- Jumlah beat dibaca dari ReelState.beats, lalu tiap beat diklik seperti pemain (klik kiri di tengah layar).
 		-- Kalau terasa kecepatan/jedanya kurang pas, ubah dua angka AR_FIRST / AR_GAP di bawah (detik).
-		local AR: any = { token = 0, hooked = false, caught = 0, last = nil }
+		local AR: any = { token = 0, hooked = false, caught = 0, last = nil, slowKey = nil, slowVal = false }
 		local AR_LEAD = 0.015   -- detik: klik dikirim sedikit lebih awal supaya tiba tepat di tengah busur (naikkan bila telat)
 		local AR_HOLD = 0.04    -- lama klik ditahan
 		local AR_GRACE = 0.03   -- jarak aman setelah graceUntil dari server
@@ -11533,7 +11533,8 @@ do
 		-- sedang = sama, tetapi bila lintasan pertama terlalu cepat (< AR_MID_MIN detik lagi) tunggu satu putaran + sedikit jeda acak;
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
-		local AR_MID_MIN = 0.5
+		local AR_MID_MIN = 0.25
+		local AR_MID_CHANCE = 0.5 -- peluang mode Sedang menunggu 1 putaran penuh walau lintasan pertama masih longgar (0 = seperti dulu, 1 = sama dengan Pelan)
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
 		AR.mode = "cepat"
 		do
@@ -11591,9 +11592,11 @@ do
 			if mode == "pelan" then
 				T = T + period + math.random() * 0.05
 			elseif mode == "sedang" then
-			if T - now < AR_MID_MIN or math.random() < AR_MID_CHANCE then T = T + period end
-			T = T + 0.02 + math.random() * 0.03
-		end
+				local sk = tostring(d.beatsDone or 0)
+				if AR.slowKey ~= sk then AR.slowKey = sk; AR.slowVal = math.random() < AR_MID_CHANCE end
+				if T - now < AR_MID_MIN or AR.slowVal then T = T + period end
+				T = T + 0.02 + math.random() * 0.03
+			end
 			return T
 		end
 
@@ -11646,6 +11649,7 @@ do
 					arStatus("Beat terakhir kena - menunggu pendaratan...")
 					return
 				end
+				if action == "start" then AR.slowKey = nil end
 				-- simpan state lengkap; "sync" dan "miss" tidak selalu membawa semua field, jadi gabungkan dengan yang lama
 				local merged: any = {}
 				if AR.last and action ~= "start" then
