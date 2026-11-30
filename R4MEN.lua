@@ -31,7 +31,7 @@
   * Menambah/menghapus tab: ubah newPage(...) DAN daftar nama di loop sidebar.
   * Urutan LayoutOrder yang dipakai: Settings = Keybind 0-11 (Ngamen 10-11), Ukuran Panel 12, Config 20-60 (slot save 30+i),
     Utilitas 200, tombol Matikan Semua 300, Unload 301-302.
-    Mini Game = Auto Minigame universal 0-1, Auto Cut 2, Catur 9-14, Ngamen 20-24 (khusus GameId ngamenGameIds; Auto Vinyl Spin terintegrasi), Rekam Reel 30-31 + Auto Reel 32 (khusus GameId reelGameIds), Scan 100-106. ESP = ESP Chams -2/-1, NPC 1-2, Item 4-5.
+    Mini Game = Auto Minigame universal 0-1, Auto Cut 2, Catur 9-14, Ngamen 20-24 (khusus GameId ngamenGameIds; Auto Vinyl Spin terintegrasi), Rekam Reel 30-31 + Auto Reel 32 + Auto Turkey 40-41 (khusus GameId reelGameIds), Scan 100-106. ESP = ESP Chams -2/-1, NPC 1-2, Item 4-5.
     Visual = Pencahayaan 0-4, Kamera 5-7. Mining = toggle auto 0-4, Target Batu 10-12, Target Mob 20-22, Race 30-31, Posisi & Gerak 40-45. Debug = 0-11.
 
  PETA BAGIAN (judul komentar "-- GUI: ..." di dalam script)
@@ -286,6 +286,7 @@ local state: { [string]: boolean } = {
 	ngamenRec = false, -- Mini Game: Rekam Detail Ngamen (mati saat script dijalankan)
 	reelRec = false, -- Mini Game: Rekam Reel (perekam khusus minigame reel/harpoon; mati saat script dijalankan)
 	autoReel = false, -- Mini Game: Auto Reel Harpoon Abyss (klik beat otomatis setelah ikan kena; mati saat script dijalankan)
+	autoTurkey = false, -- Mini Game: Auto Turkey (event; klik lempar otomatis saat marker di tengah zona hijau; mati saat script dijalankan)
 }
 
 local values: { [string]: number } = {
@@ -299,6 +300,7 @@ local values: { [string]: number } = {
 	fpsCap = 165, -- Unlock FPS: batas FPS yang dipasang (sesuaikan dengan Hz monitor)
 	npcDist = 50000,
 	cutLead = 5, -- Mini Game: LEAD dalam milidetik (5 = 0.005 dtk)
+	turkeyLead = 12, -- Mini Game: LEAD Auto Turkey dalam milidetik (12 = 0.012 dtk)
 	chessTime = 3, -- Mini Game: batas waktu berpikir saran catur (detik)
 	ngTap = 12, -- Ngamen: offset TAP (ms). Positif = klik lebih awal
 	ngHold = 12, -- Ngamen: offset HOLD / slider (ms)
@@ -811,6 +813,7 @@ local effects: { [string]: (boolean) -> () } = {
 	ngamen = function() end, -- diisi blok GUI Ngamen
 	ngamenRec = function() end, -- diisi blok GUI Ngamen
 	autoReel = function() end, -- diisi blok GUI Reel (Harpoon)
+	autoTurkey = function() end, -- diisi blok GUI Auto Turkey
 	fullbright = function(on) ext.light(on) end,
 	noFog = function(on) ext.fog(on) end,
 	fov = function(on) ext.fov(on) end,
@@ -11534,7 +11537,7 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0.35 -- peluang mode Sedang menunggu 1 putaran penuh walau lintasan pertama masih longgar (0 = seperti dulu, 1 = sama dengan Pelan)
+		local AR_MID_CHANCE = 0.30 -- peluang mode Sedang menunggu 1 putaran penuh walau lintasan pertama masih longgar (0 = seperti dulu, 1 = sama dengan Pelan)
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
 		AR.mode = "cepat"
 		do
@@ -11775,9 +11778,484 @@ do
 		end
 	end
 
-	-- Rekam Reel hanya dibuat di game yang GameId-nya ada di settings.reelGameIds
+	-- =====================================================
+	-- GUI: AUTO TURKEY (event Turkey, tab Mini Game) -- khusus GameId di settings.reelGameIds
+	-- Membaca TurkeyBarGui: marker bergerak + zona hijau (Perfect) di tengah bar. Saat marker diperkirakan
+	-- tepat di TENGAH zona hijau, script meniru klik kiri (sama seperti Auto Reel). Tidak memanggil remote
+	-- dan tidak mengubah data game.
+	-- Hanya klik saat player.TurkeyPhase = "throw" (atau atributnya tidak ada) supaya tidak menembakkan harpoon.
+	-- Semakin tinggi ronde, zona hijau makin kecil; prediksinya tetap ke titik tengah, jadi tidak perlu diatur per ronde.
+	-- Nama objek di dalam TurkeyBarGui dicari otomatis (nama + warna hijau + gerakan). Bila gagal, tombol
+	-- "Salin struktur bar" menyalin daftar objek bar supaya nama aslinya bisa dipakai langsung.
+	-- Nilai LEAD (ms) = values.turkeyLead -> ikut tersimpan di settings.json & slot Config.
+	-- Rekam ronde berikutnya: ronde dimulai manual (klik bait seperti biasa), Auto Turkey mengurus klik lemparnya.
+	-- =====================================================
+	local function buildTurkey()
+		local VIM: any = nil
+		pcall(function() VIM = game:GetService("VirtualInputManager") end)
+
+		local LEAD_MAX = 60 -- ms. Batas atas penyesuaian LEAD
+		local TK: any = {
+			HIST_WINDOW = 0.12, -- detik riwayat untuk hitung kecepatan marker
+			HOLD = 0.04,        -- lama klik ditahan
+			SETTLE = 0.1,       -- zona harus diam segini lama sebelum boleh klik
+			REARM_MAX = 4,      -- cadangan: boleh klik lagi setelah segini detik walau tidak ada sinyal ronde baru
+			presses = 0, lastPress = 0, pressedAt = 0, armed = true, wasActive = false,
+			gui = nil, zone = nil, marker = nil, cands = {}, motion = {},
+			hist = {}, lastP = nil, lastThrowAt = nil, zoneSig = "", zoneChangedAt = 0,
+			lastUi = 0, lastSearch = 0, lastGuiSearch = 0, pressErr = nil, dump = nil,
+			zoneName = "?", markerName = "?", msg = "Menunggu bar Turkey...",
+		}
+
+		local ZONE_WORDS = { "perfect", "green", "sweet", "zone", "target", "hit", "good", "center" }
+		local MARK_WORDS = { "marker", "needle", "pointer", "cursor", "indicator", "slider", "arrow", "knob", "handle", "tick" }
+
+		local function has(n: string, words: { string }): boolean
+			for _, w in ipairs(words) do
+				if string.find(n, w, 1, true) then return true end
+			end
+			return false
+		end
+
+		local function colorOf(o: any): Color3?
+			if o:IsA("ImageLabel") or o:IsA("ImageButton") then
+				if o.ImageTransparency < 0.95 then return o.ImageColor3 end
+				return nil
+			end
+			if o.BackgroundTransparency < 0.95 then return o.BackgroundColor3 end
+			return nil
+		end
+
+		local function isGreen(c: Color3?): boolean
+			return c ~= nil and c.G >= 0.45 and c.G - c.R >= 0.12 and c.G - c.B >= 0.12
+		end
+
+		local function guiShown(g: any): boolean
+			if g:IsA("ScreenGui") then return g.Enabled end
+			local cur: Instance? = g
+			while cur and cur ~= playerGui do
+				if cur:IsA("GuiObject") and not cur.Visible then return false end
+				if cur:IsA("ScreenGui") and not cur.Enabled then return false end
+				cur = cur.Parent
+			end
+			return true
+		end
+
+		local function hud(): (string, string)
+			local h: any = playerGui:FindFirstChild("TurkeyHud")
+			local r: any = h and h:FindFirstChild("Round")
+			local w: any = h and h:FindFirstChild("Words")
+			local rt = (r and r:IsA("TextLabel")) and r.Text or "-"
+			local wt = (w and w:IsA("TextLabel")) and w.Text or "-"
+			return rt, wt
+		end
+
+		-- daftar objek bar (untuk tombol "Salin struktur bar")
+		local function dumpGui(gui: any): string
+			local out: { string } = {}
+			out[#out + 1] = "TurkeyBarGui: " .. gui:GetFullName()
+			out[#out + 1] = string.format("phase=%s throwAt=%s round=%s",
+				tostring(player:GetAttribute("TurkeyPhase")), tostring(player:GetAttribute("TurkeyThrowAt")),
+				tostring(player:GetAttribute("TurkeyRound")))
+			local n = 0
+			for _, o in ipairs(gui:GetDescendants()) do
+				if o:IsA("GuiObject") then
+					n += 1
+					if n > 150 then break end
+					local c = colorOf(o)
+					local ctxt = c and string.format("%d,%d,%d", math.floor(c.R * 255), math.floor(c.G * 255), math.floor(c.B * 255)) or "-"
+					local rel = string.sub(o:GetFullName(), #gui:GetFullName() + 2)
+					local extra = ""
+					if o:IsA("TextLabel") or o:IsA("TextButton") then extra = " text=" .. o.Text end
+					out[#out + 1] = string.format("%s | %s | pos=%.0f,%.0f size=%.0f,%.0f | vis=%s | color=%s | bgT=%.2f%s",
+						rel, o.ClassName, o.AbsolutePosition.X, o.AbsolutePosition.Y,
+						o.AbsoluteSize.X, o.AbsoluteSize.Y, tostring(o.Visible), ctxt, o.BackgroundTransparency, extra)
+				end
+			end
+			return table.concat(out, "\n")
+		end
+
+		-- cari zona hijau (Perfect) dan, bila namanya jelas, marker
+		local function discover(gui: any): (any, any, { any })
+			local objs: { any } = {}
+			for _, d in ipairs(gui:GetDescendants()) do
+				if #objs >= 200 then break end
+				if d:IsA("GuiObject") and d.AbsoluteSize.X > 1 and d.AbsoluteSize.Y > 1 then
+					objs[#objs + 1] = d
+				end
+			end
+			local zone: any = nil
+			local zs, za = -1, math.huge
+			for _, o in ipairs(objs) do
+				local n = string.lower(o.Name)
+				local score = 0
+				if string.find(n, "perfect", 1, true) then
+					score = 100
+				elseif has(n, { "green", "sweet" }) then
+					score = 80
+				elseif has(n, ZONE_WORDS) then
+					score = 30
+				end
+				if isGreen(colorOf(o)) then score += 60 end
+				if score > 0 then
+					local area = o.AbsoluteSize.X * o.AbsoluteSize.Y
+					if score > zs or (score == zs and area < za) then
+						zone, zs, za = o, score, area
+					end
+				end
+			end
+			local marker: any = nil
+			if zone then
+				for _, o in ipairs(objs) do
+					if o ~= zone and not zone:IsDescendantOf(o) and has(string.lower(o.Name), MARK_WORDS) then
+						marker = o
+						break
+					end
+				end
+			end
+			return zone, marker, objs
+		end
+
+		local function pressClick()
+			local ok = false
+			if VIM then
+				local cam = workspace.CurrentCamera
+				local vp = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+				local x, y = vp.X / 2, vp.Y / 2
+				ok = pcall(function() VIM:SendMouseButtonEvent(x, y, 0, true, game, 1) end)
+				if ok then
+					task.wait(TK.HOLD)
+					pcall(function() VIM:SendMouseButtonEvent(x, y, 0, false, game, 1) end) -- selalu dilepas
+				end
+			end
+			if not ok and mouse1press and mouse1release then
+				pcall(mouse1press)
+				task.wait(TK.HOLD)
+				pcall(mouse1release)
+			end
+		end
+
+		-- ---------- halaman (kartu: toggle + LEAD + status + salin struktur) ----------
+		local page = pages["Mini Game"]
+		if not page then return end
+		sectionLabel(page, 40, "Event Turkey")
+
+		local card = makeCard(page, 158, 41)
+		text(card, {
+			Text = "Auto Turkey",
+			Font = Enum.Font.GothamBold,
+			TextSize = 14,
+			Position = UDim2.fromOffset(14, 10),
+			Size = UDim2.new(1, -84, 0, 18),
+		})
+		text(card, {
+			Text = "Klik lempar otomatis saat marker tepat di tengah zona hijau.",
+			TextSize = 11,
+			TextColor3 = T.sub,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(14, 30),
+			Size = UDim2.new(1, -84, 0, 14),
+		})
+		switches.autoTurkey = makeSwitch(card, UDim2.new(1, -14, 0, 25), false, function(on)
+			state.autoTurkey = on
+			effects.autoTurkey(on)
+			refreshActive()
+		end, cardGlow(card))
+
+		local minus = makeButton(card, 0, "-", T.off, 26)
+		minus.Size = UDim2.fromOffset(34, 26)
+		minus.Position = UDim2.fromOffset(14, 52)
+		hover(minus, T.off)
+
+		local plus = makeButton(card, 0, "+", T.off, 26)
+		plus.AnchorPoint = Vector2.new(1, 0)
+		plus.Size = UDim2.fromOffset(34, 26)
+		plus.Position = UDim2.new(1, -14, 0, 52)
+		hover(plus, T.off)
+
+		local box = new("TextBox", {
+			Position = UDim2.fromOffset(54, 52),
+			Size = UDim2.new(1, -108, 0, 26),
+			BackgroundColor3 = T.bg,
+			TextColor3 = T.text,
+			Font = Enum.Font.GothamBold,
+			TextSize = 12,
+			ClearTextOnFocus = false,
+			BorderSizePixel = 0,
+			Text = "",
+		}, card)
+		round(box, 8)
+		stroke(box, T.stroke, 1, 0.3)
+
+		local function setLead(ms: number)
+			ms = math.clamp(math.floor(ms * 10 + 0.5) / 10, 0, LEAD_MAX)
+			values.turkeyLead = ms
+			box.Text = string.format("LEAD  %.3f dtk", ms / 1000)
+		end
+		sliderSetters.turkeyLead = setLead -- supaya ikut dimuat dari settings.json / slot Config
+		setLead(values.turkeyLead)
+
+		minus.MouseButton1Click:Connect(function() setLead(values.turkeyLead - 1) end)
+		plus.MouseButton1Click:Connect(function() setLead(values.turkeyLead + 1) end)
+		box.FocusLost:Connect(function()
+			local raw = string.gsub(box.Text, ",", ".")
+			local n = tonumber(string.match(raw, "%d+%.?%d*") or "")
+			if n then
+				setLead(n * 1000) -- ketik dalam detik, mis. 0.012 atau 0,012
+			else
+				setLead(values.turkeyLead)
+			end
+		end)
+		box.Focused:Connect(function()
+			box.Text = string.format("%.3f", values.turkeyLead / 1000)
+		end)
+
+		local sLbl = text(card, {
+			Text = TK.msg,
+			TextSize = 10,
+			TextColor3 = T.sub,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Position = UDim2.fromOffset(14, 86),
+			Size = UDim2.new(1, -28, 0, 28),
+		})
+
+		local copyBtn = makeButton(card, 0, "Salin struktur bar", T.off, 26)
+		copyBtn.Position = UDim2.fromOffset(14, 120)
+		copyBtn.Size = UDim2.new(1, -28, 0, 26)
+		copyBtn.TextSize = 12
+		hover(copyBtn, T.off)
+		copyBtn.MouseButton1Click:Connect(function()
+			local live: any = TK.gui and TK.gui.Parent and TK.gui or playerGui:FindFirstChild("TurkeyBarGui", true)
+			local dump: string? = live and dumpGui(live) or TK.dump
+			if not dump then
+				toast("Belum ada bar Turkey. Nyalakan toggle lalu mulai ronde dulu.")
+				return
+			end
+			local clip: any = setclipboard or toclipboard or set_clipboard
+			if clip then
+				pcall(clip, dump)
+				toast("Struktur bar Turkey disalin")
+			else
+				print(dump)
+				toast("Executor tidak punya clipboard: struktur dicetak di console (F9)")
+			end
+		end)
+
+		local function setMsg(s: string)
+			TK.msg = s
+			if sLbl.Parent and not unloaded then sLbl.Text = s end
+		end
+
+		-- ---------- efek toggle ----------
+		effects.autoTurkey = function(on: boolean)
+			table.clear(TK.hist)
+			TK.armed = true
+			TK.wasActive = false
+			TK.zone, TK.marker = nil, nil
+			if on then
+				setMsg("Aktif. Mulai ronde Turkey seperti biasa, klik lemparnya diurus otomatis.")
+				toast("Auto Turkey: ON")
+			else
+				setMsg("Dimatikan.")
+				toast("Auto Turkey: OFF")
+			end
+		end
+
+		-- ---------- logika (satu koneksi, ikut dibersihkan oleh unload lewat track) ----------
+		track(RunService.RenderStepped:Connect(function(dt: number)
+			if unloaded then return end
+			local now = os.clock()
+			if not state.autoTurkey then
+				if #TK.hist > 0 then table.clear(TK.hist) end
+				return
+			end
+
+			local phase: any = player:GetAttribute("TurkeyPhase")
+			local throwAt: any = player:GetAttribute("TurkeyThrowAt")
+
+			-- sinyal ronde baru dari server
+			if throwAt ~= TK.lastThrowAt then
+				TK.lastThrowAt = throwAt
+				if throwAt ~= nil then
+					TK.armed = true
+					table.clear(TK.hist)
+					TK.lastP = nil
+				end
+			end
+
+			local gui: any = TK.gui
+			if not (gui and gui.Parent) then
+				gui = nil
+				if now - TK.lastGuiSearch > 0.25 then
+					TK.lastGuiSearch = now
+					gui = playerGui:FindFirstChild("TurkeyBarGui") or playerGui:FindFirstChild("TurkeyBarGui", true)
+				end
+				if gui ~= TK.gui then
+					TK.gui = gui
+					TK.zone, TK.marker = nil, nil
+					TK.wasActive = false
+				end
+			end
+
+			local active = gui ~= nil and guiShown(gui) and (phase == nil or phase == "throw")
+			if not active then
+				TK.wasActive = false
+				if #TK.hist > 0 then table.clear(TK.hist) end
+				if now - TK.lastUi > 0.25 then
+					TK.lastUi = now
+					local rt, wt = hud()
+					setMsg(string.format("Menunggu bar Turkey... | %s | tekan: %d | hasil: %s", rt, TK.presses, wt))
+				end
+				return
+			end
+
+			-- bar baru muncul: siapkan ulang
+			if not TK.wasActive then
+				TK.wasActive = true
+				TK.armed = true
+				TK.zone, TK.marker = nil, nil
+				TK.lastP = nil
+				table.clear(TK.hist)
+				table.clear(TK.motion)
+			end
+			if not TK.armed and now - TK.pressedAt > TK.REARM_MAX then TK.armed = true end
+
+			-- cari zona hijau (+ marker bila namanya jelas)
+			local zone: any = TK.zone
+			if not (zone and zone.Parent) then
+				if now - TK.lastSearch < 0.15 then return end
+				TK.lastSearch = now
+				local z, m, objs = discover(gui)
+				TK.zone, TK.marker, TK.cands = z, m, objs
+				table.clear(TK.motion)
+				TK.zoneName = z and z.Name or "?"
+				TK.markerName = m and m.Name or "?"
+				if #objs > 0 then TK.dump = dumpGui(gui) end
+				zone = z
+				if not zone then
+					if now - TK.lastUi > 0.25 then
+						TK.lastUi = now
+						setMsg("Zona hijau belum ketemu. Pakai tombol Salin struktur bar lalu kirim hasilnya.")
+					end
+					return
+				end
+			end
+
+			-- marker: dari nama, kalau tidak ada cari objek yang paling banyak bergerak
+			local marker: any = TK.marker
+			if not (marker and marker.Parent) then
+				marker = nil
+				TK.marker = nil
+				local best: any, bestTotal = nil, 0
+				for _, o in ipairs(TK.cands) do
+					if o.Parent and o ~= zone and not zone:IsDescendantOf(o) then
+						local p = o.AbsolutePosition
+						local mo = TK.motion[o]
+						if not mo then
+							TK.motion[o] = { p.X, p.Y, 0, 0 }
+						else
+							mo[3] += math.abs(p.X - mo[1])
+							mo[4] += math.abs(p.Y - mo[2])
+							mo[1], mo[2] = p.X, p.Y
+							local tot = math.max(mo[3], mo[4])
+							if tot > bestTotal then best, bestTotal = o, tot end
+						end
+					end
+				end
+				if best and bestTotal >= 30 then
+					marker = best
+					TK.marker = best
+					TK.markerName = best.Name
+				end
+				if not marker then
+					if now - TK.lastUi > 0.25 then
+						TK.lastUi = now
+						setMsg("Zona: " .. TK.zoneName .. " | mencari marker (objek yang bergerak)...")
+					end
+					return
+				end
+			end
+
+			-- zona harus diam sebentar (animasi muncul / ronde baru) sebelum boleh klik
+			local zsig = string.format("%.1f,%.1f,%.1f,%.1f", zone.AbsolutePosition.X, zone.AbsolutePosition.Y,
+				zone.AbsoluteSize.X, zone.AbsoluteSize.Y)
+			if zsig ~= TK.zoneSig then
+				TK.zoneSig, TK.zoneChangedAt = zsig, now
+			end
+
+			local mp: Vector2 = marker.AbsolutePosition + marker.AbsoluteSize / 2
+			local zp: Vector2 = zone.AbsolutePosition + zone.AbsoluteSize / 2
+			local bar: any = zone.Parent
+			local ext = 300
+			if bar and bar:IsA("GuiObject") then
+				ext = math.max(bar.AbsoluteSize.X, bar.AbsoluteSize.Y)
+			else
+				ext = math.max(zone.AbsoluteSize.X, zone.AbsoluteSize.Y) * 3
+			end
+
+			-- marker melompat jauh dalam 1 frame (reset): buang riwayat lama
+			if TK.lastP and (mp - TK.lastP).Magnitude > ext * 0.35 then table.clear(TK.hist) end
+			TK.lastP = mp
+
+			local hist = TK.hist
+			hist[#hist + 1] = { now, mp.X, mp.Y }
+			while #hist > 0 and now - hist[1][1] > TK.HIST_WINDOW do table.remove(hist, 1) end
+			local first = hist[1]
+			local d = now - first[1]
+			local vx, vy = 0, 0
+			if #hist >= 3 and d > 0 then
+				vx = (mp.X - first[2]) / d
+				vy = (mp.Y - first[3]) / d
+			end
+
+			-- sumbu gerak = sumbu dengan kecepatan terbesar (bar horizontal atau vertikal)
+			local useX = math.abs(vx) >= math.abs(vy)
+			local vel = useX and vx or vy
+			local cur = useX and mp.X or mp.Y
+			local center = useX and zp.X or zp.Y
+			local zsize = useX and zone.AbsoluteSize.X or zone.AbsoluteSize.Y
+
+			local lead = (values.turkeyLead or 12) / 1000
+			local frame = math.clamp(dt or (1 / 60), 1 / 240, 1 / 30)
+
+			-- waktu sampai marker tiba di TENGAH zona hijau (negatif = sudah lewat / menjauh)
+			local tta = math.huge
+			if math.abs(vel) > 5 then tta = (center - cur) / vel end
+
+			if now - TK.lastUi > 0.1 then
+				TK.lastUi = now
+				local rt, wt = hud()
+				local errTxt = "-"
+				if TK.pressErr then
+					errTxt = string.format("%+.1f px (%s)", TK.pressErr, TK.pressErr > 0 and "telat" or "cepat")
+				end
+				setMsg(string.format("%s | marker %.0f/%.0f | tekan: %d | selisih: %s | hasil: %s",
+					rt, cur, center, TK.presses, errTxt, wt))
+			end
+
+			if not TK.armed then return end
+			if now - TK.zoneChangedAt < TK.SETTLE then return end
+			if throwAt and workspace:GetServerTimeNow() < throwAt then return end -- bar belum mulai bergerak
+
+			if tta >= math.min(-frame, lead - frame) and tta <= lead + frame * 0.5
+				and math.abs(cur - center) <= math.max(zsize, 30) + math.abs(vel) * lead then
+				TK.armed = false
+				TK.pressedAt = now
+				TK.lastPress = now
+				-- positif = terlambat (lewat tengah searah gerak), negatif = terlalu cepat
+				TK.pressErr = (cur - center) * (vel >= 0 and 1 or -1)
+				TK.presses += 1
+				table.clear(hist)
+				task.spawn(pressClick)
+			end
+		end))
+	end
+
+	-- Rekam Reel & Auto Turkey hanya dibuat di game yang GameId-nya ada di settings.reelGameIds
 	if settings.reelOk then
 		buildReel()
+		buildTurkey()
 	end
 end
 
