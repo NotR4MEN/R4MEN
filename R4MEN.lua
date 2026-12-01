@@ -11537,7 +11537,10 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0.27 -- peluang mode Sedang menunggu 1 putaran penuh walau lintasan pertama masih longgar (0 = seperti dulu, 1 = sama dengan Pelan)
+		local AR_MID_CHANCE = 0.30 -- peluang mode Sedang menunggu 1 putaran penuh walau lintasan pertama masih longgar (0 = seperti dulu, 1 = sama dengan Pelan)
+		local AR_MID_FRAC = 0.25   -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); mencegah Sedang selalu muter bila putaran jarum pendek
+		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
+		local AR_DEBUG = true      -- cetak keputusan Sedang per beat ke console (F9); ubah ke false bila sudah tidak perlu
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
 		AR.mode = "cepat"
 		do
@@ -11596,9 +11599,25 @@ do
 				T = T + period + math.random() * 0.05
 			elseif mode == "sedang" then
 				local sk = tostring(d.beatsDone or 0)
-				if AR.slowKey ~= sk then AR.slowKey = sk; AR.slowVal = math.random() < AR_MID_CHANCE end
-				if T - now < AR_MID_MIN or AR.slowVal then T = T + period end
-				T = T + 0.02 + math.random() * 0.03
+				if AR.slowKey ~= sk then
+					-- keputusan BARU, dibuat SEKALI per beat (bukan tiap pesan server)
+					local thr = math.min(AR_MID_MIN, period * AR_MID_FRAC)
+					local first = T - now
+					AR.slowKey = sk
+					AR.slowVal = (first < thr) or (math.random() < AR_MID_CHANCE)
+					AR.slowJit = 0.02 + math.random() * 0.03
+					AR.tgt = T + (AR.slowVal and period or 0) -- lintasan yang dipilih (tanpa jeda acak)
+					T = AR.tgt + AR.slowJit
+					if AR_DEBUG then
+						print(string.format("[AutoReel] beat %s: putaran=%.3fs sisa=%.3fs ambang=%.3fs -> %s", sk, period, first, thr, AR.slowVal and "tunggu 1 putaran" or "klik lintasan pertama"))
+					end
+				else
+					-- keputusan sama: tetap di lintasan yang sama, hanya rapikan waktunya dari state terbaru
+					local base = T + math.floor((AR.tgt - T) / period + 0.5) * period
+					if base < minT then base = base + math.ceil((minT - base) / period) * period end
+					AR.tgt = base
+					T = base + (AR.slowJit or 0.03)
+				end
 			end
 			return T
 		end
@@ -11628,7 +11647,14 @@ do
 				-- bila server tidak membalas, hitung ulang dari state terakhir (lintasan berikutnya)
 				task.delay(AR_WATCH, function()
 					if unloaded or my ~= AR.token or not state.autoReel or arGuiHidden() then return end
-					if AR.last then arSchedule(AR.last) end
+					if AR.last then
+						AR.retry = (AR.retry or 0) + 1
+						if AR.retry > AR_RETRY_MAX then
+							arStatus("Tidak ada balasan server - berhenti mencoba ulang")
+							return
+						end
+						arSchedule(AR.last)
+					end
 				end)
 			end)
 		end
@@ -11652,7 +11678,8 @@ do
 					arStatus("Beat terakhir kena - menunggu pendaratan...")
 					return
 				end
-				if action == "start" then AR.slowKey = nil end
+				if action == "start" or action == "miss" then AR.slowKey = nil end -- keputusan Sedang dibuat ulang
+				if action ~= "sync" then AR.retry = 0 end
 				-- simpan state lengkap; "sync" dan "miss" tidak selalu membawa semua field, jadi gabungkan dengan yang lama
 				local merged: any = {}
 				if AR.last and action ~= "start" then
