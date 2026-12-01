@@ -31,7 +31,7 @@
   * Menambah/menghapus tab: ubah newPage(...) DAN daftar nama di loop sidebar.
   * Urutan LayoutOrder yang dipakai: Settings = Keybind 0-11 (Ngamen 10-11), Ukuran Panel 12, Config 20-60 (slot save 30+i),
     Utilitas 200, tombol Matikan Semua 300, Unload 301-302.
-    Mini Game = Auto Minigame universal 0-1, Auto Cut 2, Catur 9-14, Ngamen 20-24 (khusus GameId ngamenGameIds; Auto Vinyl Spin terintegrasi), Rekam Reel 30-31 + Auto Reel 32 + Auto Turkey 40-41 (khusus GameId reelGameIds), Scan 100-106. ESP = ESP Chams -2/-1, NPC 1-2, Item 4-5.
+    Mini Game = Auto Minigame universal 0-1, Auto Cut 2, Catur 9-14, Ngamen 20-24 (khusus GameId ngamenGameIds; Auto Vinyl Spin terintegrasi), Rekam Reel 30-31 + Auto Reel 32 + Kecepatan 33 + Lama Muter Dulu 34 + Auto Turkey 40-41 (khusus GameId reelGameIds), Scan 100-106. ESP = ESP Chams -2/-1, NPC 1-2, Item 4-5.
     Visual = Pencahayaan 0-4, Kamera 5-7. Mining = toggle auto 0-4, Target Batu 10-12, Target Mob 20-22, Race 30-31, Posisi & Gerak 40-45. Debug = 0-11.
 
  PETA BAGIAN (judul komentar "-- GUI: ..." di dalam script)
@@ -11602,8 +11602,9 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0.67 -- peluang mode Sedang menunggu 1 putaran penuh dulu (0.60 = 60% muter dulu, 40% langsung klik di lintasan pertama)
+		local AR_MID_CHANCE = 0.67 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
 		local AR_MID_FRAC = 0      -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); 0 = dimatikan, jadi peluang murni AR_MID_CHANCE (naikkan ke 0.25 bila mau ada pemaksaan muter saat lintasan pertama terlalu mepet)
+		local AR_MID_MINWAIT = 0.6 -- detik: bila memutuskan "muter dulu", total tunggu minimal segini (jarum kencang di bos = beberapa putaran, jarum lambat = 1 putaran)
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
 		local AR_DEBUG = true      -- cetak keputusan Sedang per beat ke console (F9); ubah ke false bila sudah tidak perlu
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
@@ -11611,6 +11612,13 @@ do
 		do
 			local okL, saved = pcall(function() return settings.load("reel_mode.json") end)
 			if okL and type(saved) == "table" and AR_MODES[saved.mode] then AR.mode = saved.mode end
+		end
+		-- Lama "muter dulu" (mode Sedang) tersimpan otomatis di reel_minwait.json; dimuat lagi tiap script dijalankan
+		do
+			local okM, savedM = pcall(function() return settings.load("reel_minwait.json") end)
+			if okM and type(savedM) == "table" and type(savedM.minwait) == "number" then
+				AR_MID_MINWAIT = math.clamp(math.floor(savedM.minwait * 10 + 0.5) / 10, 0.3, 3)
+			end
 		end
 		local arLbl: any = nil
 		local RunSvc = game:GetService("RunService")
@@ -11671,10 +11679,16 @@ do
 					AR.slowKey = sk
 					AR.slowVal = (first < thr) or (math.random() < AR_MID_CHANCE)
 					AR.slowJit = 0.02 + math.random() * 0.03
-					AR.tgt = T + (AR.slowVal and period or 0) -- lintasan yang dipilih (tanpa jeda acak)
+					local k = 0
+					if AR.slowVal then
+						-- v3: jumlah putaran tambahan supaya total tunggu >= AR_MID_MINWAIT (minimal 1 putaran)
+						k = math.min(40, math.max(1, math.ceil((AR_MID_MINWAIT - first) / period)))
+					end
+					AR.tgt = T + k * period -- lintasan yang dipilih (tanpa jeda acak)
 					T = AR.tgt + AR.slowJit
+					AR.note = string.format("%s, putaran %.2fs", AR.slowVal and ("muter dulu x" .. k) or "klik langsung", period)
 					if AR_DEBUG then
-						print(string.format("[AutoReel v2] beat %s: putaran=%.3fs sisa=%.3fs ambang=%.3fs -> %s", sk, period, first, thr, AR.slowVal and "tunggu 1 putaran" or "klik lintasan pertama"))
+						print(string.format("[AutoReel v3] beat %s: putaran=%.3fs sisa=%.3fs ambang=%.3fs -> %s (tambahan putaran=%d, total tunggu=%.2fs)", sk, period, first, thr, AR.slowVal and "muter dulu" or "klik lintasan pertama", k, T - now))
 					end
 				else
 					-- keputusan sama: tetap di lintasan yang sama, hanya rapikan waktunya dari state terbaru
@@ -11700,7 +11714,8 @@ do
 			if not T then return end
 			local beats = tonumber(d.beats) or 0
 			local done = tonumber(d.beatsDone) or 0
-			arStatus(string.format("Beat %d/%d: menunggu jarum di tengah busur...", math.min(done + 1, math.max(beats, 1)), beats))
+			local note = (AR.mode == "sedang" and AR.note) and (" [" .. AR.note .. "]") or ""
+			arStatus(string.format("Beat %d/%d: menunggu jarum di tengah busur...%s", math.min(done + 1, math.max(beats, 1)), beats, note))
 			task.spawn(function()
 				local born = os.clock()
 				local function gone() return unloaded or my ~= AR.token or not state.autoReel or (os.clock() - born > 0.4 and arGuiHidden()) end
@@ -11834,7 +11849,7 @@ do
 			})
 			local DESC = {
 				pelan = "Pelan: jarum dibiarkan muter satu putaran penuh dulu, baru diklik.",
-				sedang = "Sedang: sedikit lebih lambat dari Cepat; kadang menunggu satu putaran.",
+				sedang = "Sedang: sedikit lebih lambat dari Cepat; sering muter dulu (lama minimal diatur di kartu bawah).",
 				cepat = "Cepat: diklik begitu jarum pertama kali lewat tengah busur.",
 			}
 			local order = { "pelan", "sedang", "cepat" }
@@ -11872,6 +11887,70 @@ do
 				end)
 			end
 			paint()
+		end
+
+		-- ---------- Kartu lama "muter dulu" (mode Sedang): atur AR_MID_MINWAIT dengan tombol - / + (otomatis tersimpan) ----------
+		do
+			local MW_MIN, MW_MAX, MW_STEP = 0.3, 3, 0.1
+			local card = makeCard(page, 92, 34)
+			text(card, {
+				Text = "Lama Muter Dulu (mode Sedang)",
+				Font = Enum.Font.GothamBold,
+				TextSize = 14,
+				Position = UDim2.fromOffset(14, 10),
+				Size = UDim2.new(1, -28, 0, 18),
+			})
+			text(card, {
+				Text = "Minimal lama jarum muter sebelum diklik. Naikkan bila di bos masih terasa langsung klik.",
+				TextSize = 11,
+				TextColor3 = T.sub,
+				TextWrapped = true,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				Position = UDim2.fromOffset(14, 30),
+				Size = UDim2.new(1, -28, 0, 28),
+			})
+			local valLbl = text(card, {
+				Font = Enum.Font.GothamBold,
+				TextSize = 14,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Position = UDim2.new(0.3, 4, 0, 60),
+				Size = UDim2.new(0.4, -8, 0, 26),
+			})
+			local function mwPaint()
+				valLbl.Text = string.format("%.1f detik", AR_MID_MINWAIT)
+			end
+			local function mwStep(delta: number)
+				local v = math.floor((AR_MID_MINWAIT + delta) * 10 + 0.5) / 10
+				v = math.clamp(v, MW_MIN, MW_MAX)
+				if v == AR_MID_MINWAIT then
+					toast(string.format("Lama muter dulu sudah di batas %.1f detik", v))
+					return
+				end
+				AR_MID_MINWAIT = v
+				mwPaint()
+				toast(string.format("Lama muter dulu: %.1f detik", v))
+				pcall(function()
+					settings.save("reel_minwait.json", game:GetService("HttpService"):JSONEncode({ minwait = v }))
+				end)
+			end
+			local function mwBtn(label: string, pos: UDim2, size: UDim2, delta: number)
+				local b = new("TextButton", {
+					Position = pos,
+					Size = size,
+					BackgroundColor3 = T.accent,
+					Text = label,
+					TextColor3 = WHITE,
+					Font = Enum.Font.GothamBold,
+					TextSize = 16,
+					AutoButtonColor = false,
+				}, card)
+				round(b, 8)
+				hover(b, T.accent)
+				b.MouseButton1Click:Connect(function() mwStep(delta) end)
+			end
+			mwBtn("-", UDim2.new(0, 14, 0, 60), UDim2.new(0.3, -14, 0, 26), -MW_STEP)
+			mwBtn("+", UDim2.new(0.7, 4, 0, 60), UDim2.new(0.3, -18, 0, 26), MW_STEP)
+			mwPaint()
 		end
 	end
 
