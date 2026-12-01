@@ -1691,7 +1691,7 @@ local title = text(header, {
 	TextSize = 16,
 	TextColor3 = WHITE,
 	Position = UDim2.fromOffset(54, 9),
-	Size = UDim2.new(1, -216, 0, 20),
+	Size = UDim2.new(1, -296, 0, 20),
 })
 grad(title, WHITE, Color3.fromRGB(196, 176, 255), 0)
 
@@ -1728,7 +1728,7 @@ local subtitle = text(header, {
 	TextSize = 11,
 	TextColor3 = T.sub,
 	Position = UDim2.fromOffset(54, 30),
-	Size = UDim2.new(1, -216, 0, 14),
+	Size = UDim2.new(1, -296, 0, 14),
 })
 
 local pill = new("Frame", {
@@ -1755,6 +1755,71 @@ local pillText = text(pill, {
 	Position = UDim2.fromOffset(22, 0),
 	Size = UDim2.new(1, -26, 1, 0),
 })
+
+-- =====================================================
+-- PILL PING (di kiri pill "aktif")
+-- Hijau < PING_GOOD ms, kuning < PING_WARN ms, merah di atasnya.
+-- =====================================================
+do
+	local PING_GOOD = 100
+	local PING_WARN = 200
+	local COL_WARN = Color3.fromRGB(240, 196, 70)
+
+	local netStats = game:GetService("Stats")
+	local pingPill = new("Frame", {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -168, 0.5, 0),
+		Size = UDim2.fromOffset(72, 24),
+		BackgroundColor3 = T.card,
+		BorderSizePixel = 0,
+	}, header)
+	round(pingPill, 12)
+	local pingStroke = stroke(pingPill, T.stroke, 1, 0.4)
+	local pingDot = new("Frame", {
+		Position = UDim2.fromOffset(10, 9),
+		Size = UDim2.fromOffset(6, 6),
+		BackgroundColor3 = T.off,
+		BorderSizePixel = 0,
+	}, pingPill)
+	round(pingDot, 3)
+	local pingText = text(pingPill, {
+		Text = "-- ms",
+		TextSize = 11,
+		Font = Enum.Font.GothamMedium,
+		TextColor3 = T.sub,
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -26, 1, 0),
+	})
+
+	local function readPing(): number?
+		local ok, v = pcall(function()
+			return netStats.Network.ServerStatsItem["Data Ping"]:GetValue()
+		end)
+		if ok and type(v) == "number" and v > 0 then return v end
+		local ok2, v2 = pcall(function() return player:GetNetworkPing() * 1000 end)
+		if ok2 and type(v2) == "number" and v2 > 0 then return v2 end
+		return nil
+	end
+
+	task.spawn(function()
+		while not unloaded do
+			local ms = readPing()
+			if ms then
+				local col = ms < PING_GOOD and T.good or (ms < PING_WARN and COL_WARN or T.danger)
+				pingText.Text = tostring(math.floor(ms + 0.5)) .. " ms"
+				pingText.TextColor3 = col
+				pingDot.BackgroundColor3 = col
+				pingStroke.Color = col
+			else
+				pingText.Text = "-- ms"
+				pingText.TextColor3 = T.sub
+				pingDot.BackgroundColor3 = T.off
+				pingStroke.Color = T.stroke
+			end
+			task.wait(1)
+		end
+	end)
+end
 
 local function headerButton(txt: string, xOffset: number, hoverColor: Color3)
 	local b = new("TextButton", {
