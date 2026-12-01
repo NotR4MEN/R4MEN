@@ -11538,7 +11538,7 @@ do
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
 		local AR_MID_CHANCE = 0.27 -- peluang mode Sedang menunggu 1 putaran penuh walau lintasan pertama masih longgar (0 = seperti dulu, 1 = sama dengan Pelan)
-		local AR_MID_FRAC = 0.25   -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); mencegah Sedang selalu muter bila putaran jarum pendek
+		local AR_MID_FRAC = 0.30   -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); mencegah Sedang selalu muter bila putaran jarum pendek
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
 		local AR_DEBUG = true      -- cetak keputusan Sedang per beat ke console (F9); ubah ke false bila sudah tidak perlu
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
