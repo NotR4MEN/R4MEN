@@ -2110,7 +2110,7 @@ local function newPage(name: string): ScrollingFrame
 		Padding = UDim.new(0, 8),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, p)
-	new("UIPadding", { PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 14) }, p)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 14) }, p)
 	pages[name] = p
 	return p
 end
@@ -11537,8 +11537,8 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0.27 -- peluang mode Sedang menunggu 1 putaran penuh walau lintasan pertama masih longgar (0 = seperti dulu, 1 = sama dengan Pelan)
-		local AR_MID_FRAC = 0.30   -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); mencegah Sedang selalu muter bila putaran jarum pendek
+		local AR_MID_CHANCE = 0.55 -- peluang mode Sedang menunggu 1 putaran penuh dulu (0.60 = 60% muter dulu, 40% langsung klik di lintasan pertama)
+		local AR_MID_FRAC = 0      -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); 0 = dimatikan, jadi peluang murni AR_MID_CHANCE (naikkan ke 0.25 bila mau ada pemaksaan muter saat lintasan pertama terlalu mepet)
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
 		local AR_DEBUG = true      -- cetak keputusan Sedang per beat ke console (F9); ubah ke false bila sudah tidak perlu
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
@@ -11609,14 +11609,19 @@ do
 					AR.tgt = T + (AR.slowVal and period or 0) -- lintasan yang dipilih (tanpa jeda acak)
 					T = AR.tgt + AR.slowJit
 					if AR_DEBUG then
-						print(string.format("[AutoReel] beat %s: putaran=%.3fs sisa=%.3fs ambang=%.3fs -> %s", sk, period, first, thr, AR.slowVal and "tunggu 1 putaran" or "klik lintasan pertama"))
+						print(string.format("[AutoReel v2] beat %s: putaran=%.3fs sisa=%.3fs ambang=%.3fs -> %s", sk, period, first, thr, AR.slowVal and "tunggu 1 putaran" or "klik lintasan pertama"))
 					end
 				else
 					-- keputusan sama: tetap di lintasan yang sama, hanya rapikan waktunya dari state terbaru
+					local jit = AR.slowJit or 0.03
 					local base = T + math.floor((AR.tgt - T) / period + 0.5) * period
-					if base < minT then base = base + math.ceil((minT - base) / period) * period end
+					-- v2: yang dibatasi adalah WAKTU KLIK (base + jeda), bukan pusat busur; pesan sync yang datang tepat
+					-- sebelum klik tidak lagi mendorong klik ke putaran berikutnya. Jeda grace dari server tetap dihormati.
+					local need = now + 0.02 - jit
+					if g and g + AR_GRACE > need then need = g + AR_GRACE end
+					if base < need then base = base + math.ceil((need - base) / period) * period end
 					AR.tgt = base
-					T = base + (AR.slowJit or 0.03)
+					T = base + jit
 				end
 			end
 			return T
