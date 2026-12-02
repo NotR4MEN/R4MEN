@@ -11295,7 +11295,7 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0.40 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
+		local AR_MID_CHANCE = 0.47 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
 		local AR_MID_FRAC = 0      -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); 0 = dimatikan, jadi peluang murni AR_MID_CHANCE (naikkan ke 0.25 bila mau ada pemaksaan muter saat lintasan pertama terlalu mepet)
 		local AR_MID_MINWAIT = 0.8 -- detik (tetap, tidak ada menu lagi): bila memutuskan "muter dulu", total tunggu minimal segini (jarum kencang di bos = beberapa putaran, jarum lambat = 1 putaran)
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
@@ -11314,12 +11314,13 @@ do
 		AR.bossPeriod = 0.8
 		AR.bossMinWait = 0.8
 		AR.bossMaxWait = 1.3
-		AR.bossSlowChance = 0.20 -- BOS (dibalik dari mode biasa): 33% muter dulu, 67% klik langsung. Setelah streakMax x klik langsung berturut-turut tetap dipaksa muter 1..forceMax putaran atau sengaja miss
+		AR.bossSlowChance = 0.33 -- BOS (dibalik dari mode biasa): 33% muter dulu, 67% klik langsung. Setelah streakMax x klik langsung berturut-turut tetap dipaksa muter 1..forceMax putaran atau sengaja miss
 		AR.bossChance = 0.55   -- peluang muter dulu khusus jarum kencang
 		AR.bossMin = 0.3       -- tambahan waktu acak minimal (detik)
 		AR.bossMax = 1.4       -- tambahan waktu acak maksimal (detik)
 		-- [PATCH v5] saat streak klik cepat penuh: peluang SENGAJA miss (sisanya muter dulu). Nyawa terakhir tidak pernah dikorbankan.
 		AR.missChance = 0.5    -- 0.5 = 50% sengaja miss, 50% muter dulu. 0 = tidak pernah sengaja miss
+		AR.missChanceNormal = 0.25 -- Mode Bos OFF (mode Sedang biasa): saat streak penuh 25% sengaja miss, 75% muter dulu sesuai menu Putaran Paksa
 		AR.missMax = 2         -- maksimal miss sengaja per ikan (miss ke-3 = ikan lepas)
 		AR.missCount = 0
 		do
@@ -11392,7 +11393,7 @@ do
 					local first = T - now
 					AR.slowKey = sk
 					-- paksa muter bila sudah klik langsung beruntun sebanyak AR.streakMax
-					local forced = AR.bossMode == true and (AR.instStreak or 0) >= AR.streakMax -- paksa muter/miss HANYA saat Mode Bos ON; farming biasa tidak kena
+					local forced = (AR.instStreak or 0) >= AR.streakMax -- paksa muter/miss setelah streakMax klik langsung beruntun (Mode Bos ON: 50/50, Mode Bos OFF: 75% muter / 25% miss)
 					local fast = AR.bossMode == true and (d.titan == true or period < AR.bossPeriod) -- jarum kencang (bos), hanya bila toggle Mode Bos ON
 					local chance = fast and AR.bossSlowChance or AR_MID_CHANCE
 					AR.slowVal = forced or (first < thr) or (math.random() < chance)
@@ -11402,8 +11403,9 @@ do
 					if forced then
 						-- streak penuh: pilih 50% sengaja MISS atau 50% muter dulu. Miss hanya bila nyawa >= 2 dan jatah miss belum habis
 						local hn = tonumber(d.hearts)
-						local canMiss = AR.missChance > 0 and (AR.missCount or 0) < AR.missMax and (hn == nil or hn >= 2)
-						if canMiss and math.random() < AR.missChance then
+						local missCh = AR.bossMode == true and AR.missChance or AR.missChanceNormal -- bos ON = missChance (50%), bos OFF = missChanceNormal (25%)
+						local canMiss = missCh > 0 and (AR.missCount or 0) < AR.missMax and (hn == nil or hn >= 2)
+						if canMiss and math.random() < missCh then
 							AR.missActive = true
 							AR.missCount = (AR.missCount or 0) + 1
 							AR.slowVal = false -- tidak muter; klik dikirim di sudut jarum yang meleset (108-252 derajat dari tengah busur, di luar jendela +-40)
@@ -11412,8 +11414,8 @@ do
 					end
 					local k = 0
 					if AR.slowVal then
-						if forced and fast then
-							-- BOS, streak klik langsung penuh: muter 1..forceMax putaran penuh (bawaan 1 atau 2 kali), tanpa jeda detik minimal
+						if forced then
+							-- streak klik langsung penuh (bos ON maupun OFF): muter 1..forceMax putaran penuh sesuai menu Putaran Paksa, tanpa jeda detik minimal
 							k = math.random(1, AR.forceMax)
 						else
 							-- total tunggu (detik nyata) sebelum klik: bos = acak bossMinWait..bossMaxWait, biasa = AR_MID_MINWAIT
@@ -11609,7 +11611,7 @@ do
 			})
 			local DESC = {
 				pelan = "Pelan: jarum dibiarkan muter satu putaran penuh dulu, baru diklik.",
-				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Pengaman klik beruntun hanya aktif di Mode Bos.",
+				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Klik langsung beruntun 3x -> beat berikutnya dipaksa: 75% muter, 25% miss sengaja (Mode Bos ON: 50/50).",
 				cepat = "Cepat: diklik begitu jarum pertama kali lewat tengah busur.",
 			}
 			local order = { "pelan", "sedang", "cepat" }
@@ -11654,14 +11656,14 @@ do
 			local FP_MIN, FP_MAX, FP_STEP = 1, 5, 1
 			local card = makeCard(page, 92, 34)
 			text(card, {
-				Text = "Putaran Paksa (Mode Bos)",
+				Text = "Putaran Paksa",
 				Font = Enum.Font.GothamBold,
 				TextSize = 14,
 				Position = UDim2.fromOffset(14, 10),
 				Size = UDim2.new(1, -28, 0, 18),
 			})
 			text(card, {
-				Text = "Setelah klik langsung " .. tostring(AR.streakMax) .. "x berturut-turut, beat berikutnya wajib muter dulu 1 sampai angka ini (acak). Hanya aktif saat Mode Bos ON.",
+				Text = "Setelah klik langsung " .. tostring(AR.streakMax) .. "x berturut-turut, beat berikutnya wajib muter dulu 1 sampai angka ini (acak).",
 				TextSize = 11,
 				TextColor3 = T.sub,
 				TextWrapped = true,
