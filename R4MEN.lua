@@ -11316,6 +11316,8 @@ do
 		return maxN
 		end
 		AR.instStreak = 0
+		AR.streakShort = 2 -- [PATCH v7] Mode Bos ON & OFF: batas bergantian 3 -> 2 -> 3 -> 2. Setelah satu barier (miss / putaran paksa) batas berikutnya = angka ini, lalu balik ke streakMax. 0 = fitur mati
+		AR.streakCur = AR.streakMax -- batas klik langsung yang sedang berlaku (bergantian otomatis; reset ke streakMax tiap ikan baru)
 		-- [PATCH v4] pengaman streak sekarang menghitung SEMUA klik cepat (berdasar waktu tunggu nyata), bukan hanya yang berlabel "langsung"
 		AR.countShortSpin = false -- false = streak HANYA menghitung klik langsung (tanpa putaran). true = muter pendek (< quickSec) juga dihitung
 		AR.quickSec = 1.0      -- dipakai hanya bila countShortSpin = true: total tunggu < ini (detik) dianggap klik cepat
@@ -11406,7 +11408,9 @@ do
 					local first = T - now
 					AR.slowKey = sk
 					-- paksa muter bila sudah klik langsung beruntun sebanyak AR.streakMax
-					local forced = (AR.instStreak or 0) >= AR.streakMax -- paksa muter/miss setelah streakMax klik langsung beruntun (Mode Bos ON: 50/50, Mode Bos OFF: 75% muter / 25% miss)
+					local needStreak = AR.streakMax -- [PATCH v7] Bos ON maupun OFF: bergantian streakMax / streakShort (3 -> 2 -> 3 -> 2)
+					if (tonumber(AR.streakShort) or 0) >= 1 then needStreak = AR.streakCur or AR.streakMax end
+					local forced = (AR.instStreak or 0) >= needStreak -- paksa muter/miss setelah streakMax klik langsung beruntun (Mode Bos ON: 50/50, Mode Bos OFF: 75% muter / 25% miss)
 					local fast = AR.bossMode == true and (d.titan == true or period < AR.bossPeriod) -- jarum kencang (bos), hanya bila toggle Mode Bos ON
 					local chance = fast and AR.bossSlowChance or AR_MID_CHANCE
 					AR.slowVal = forced or (first < thr) or (math.random() < chance)
@@ -11414,6 +11418,9 @@ do
 					AR.missActive = false
 					AR.missFired = false
 					if forced then
+						if (tonumber(AR.streakShort) or 0) >= 1 then -- [PATCH v7] barier terpicu -> batas berikutnya digeser (3 -> 2 -> 3 -> 2 ...)
+							AR.streakCur = (needStreak >= AR.streakMax) and math.min(AR.streakShort, AR.streakMax) or AR.streakMax
+						end
 						-- streak penuh: pilih 50% sengaja MISS atau 50% muter dulu. Miss hanya bila nyawa >= 2 dan jatah miss belum habis
 						local hn = tonumber(d.hearts)
 						local missCh = AR.bossMode == true and AR.missChance or AR.missChanceNormal -- bos ON = missChance (50%), bos OFF = missChanceNormal (25%)
@@ -11456,7 +11463,7 @@ do
 					AR.streakBeat = sk
 					AR.note = string.format("%s, putaran %.2fs", AR.missActive and "MISS sengaja" or (AR.slowVal and ("muter dulu x" .. k .. (forced and " paksa" or "")) or "klik langsung"), period)
 					if AR_DEBUG then
-						print(string.format("[AutoReel v4] beat %s: putaran=%.3fs sisa=%.3fs %s -> %s (tambahan putaran=%d, total tunggu=%.2fs) streak=%d%s", sk, period, first, fast and "[BOS]" or "[biasa]", AR.missActive and "MISS SENGAJA" or (AR.slowVal and "muter dulu" or "klik lintasan pertama"), k, T - now, AR.instStreak or 0, (forced and " [PAKSA]" or "") .. string.format(" miss=%d/%d nyawa=%s", AR.missCount or 0, AR.missMax, tostring(d.hearts))))
+						print(string.format("[AutoReel v4] beat %s: putaran=%.3fs sisa=%.3fs %s -> %s (tambahan putaran=%d, total tunggu=%.2fs) streak=%d/%d%s", sk, period, first, fast and "[BOS]" or "[biasa]", AR.missActive and "MISS SENGAJA" or (AR.slowVal and "muter dulu" or "klik lintasan pertama"), k, T - now, AR.instStreak or 0, needStreak, (forced and " [PAKSA]" or "") .. string.format(" miss=%d/%d nyawa=%s", AR.missCount or 0, AR.missMax, tostring(d.hearts))))
 					end
 				else
 					-- keputusan sama: tetap di lintasan yang sama, hanya rapikan waktunya dari state terbaru
@@ -11538,7 +11545,7 @@ do
 					return
 				end
 				if action == "start" or action == "miss" then AR.slowKey = nil end -- keputusan Sedang dibuat ulang
-				if action == "start" then AR.missCount = 0; AR.instStreak = 0; AR.streakBeat = nil; AR.spinRun = 0 end -- ikan baru: jatah miss & streak mulai dari nol
+				if action == "start" then AR.missCount = 0; AR.instStreak = 0; AR.streakBeat = nil; AR.spinRun = 0; AR.streakCur = AR.streakMax end -- ikan baru: jatah miss & streak mulai dari nol
 				if action == "start" then AR.seq = 0 elseif action == "beat" then AR.seq = (AR.seq or 0) + 1 end -- [PATCH v6] kunci keputusan per beat, tidak bergantung field beatsDone
 				if action ~= "sync" then AR.retry = 0 end
 				-- simpan state lengkap; "sync" dan "miss" tidak selalu membawa semua field, jadi gabungkan dengan yang lama
@@ -11626,7 +11633,7 @@ do
 			})
 			local DESC = {
 				pelan = "Pelan: jarum dibiarkan muter satu putaran penuh dulu, baru diklik.",
-				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Klik langsung beruntun 3x -> beat berikutnya dipaksa: 75% muter, 25% miss sengaja (Mode Bos ON: 50/50).",
+				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Klik langsung beruntun 3x -> beat berikutnya dipaksa: 75% muter, 25% miss sengaja (Mode Bos ON: 50/50). Batas bergantian 3x, 2x, 3x, dst (Bos ON maupun OFF).",
 				cepat = "Cepat: diklik begitu jarum pertama kali lewat tengah busur.",
 			}
 			local order = { "pelan", "sedang", "cepat" }
@@ -11678,7 +11685,7 @@ do
 				Size = UDim2.new(1, -28, 0, 18),
 			})
 			text(card, {
-				Text = "Setelah klik langsung " .. tostring(AR.streakMax) .. "x berturut-turut, beat berikutnya wajib muter dulu 1 sampai angka ini (acak).",
+				Text = "Setelah klik langsung " .. tostring(AR.streakMax) .. "x berturut-turut, beat berikutnya wajib muter dulu 1 sampai angka ini (acak). Barier berikutnya cukup " .. tostring(AR.streakShort) .. "x, lalu balik ke " .. tostring(AR.streakMax) .. "x.",
 				TextSize = 11,
 				TextColor3 = T.sub,
 				TextWrapped = true,
