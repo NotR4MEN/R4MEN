@@ -11294,7 +11294,7 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0.15 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
+		local AR_MID_CHANCE = 0 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
 		local AR_MID_FRAC = 0      -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); 0 = dimatikan, jadi peluang murni AR_MID_CHANCE (naikkan ke 0.25 bila mau ada pemaksaan muter saat lintasan pertama terlalu mepet)
 		local AR_MID_MINWAIT = 0.8 -- detik (tetap, tidak ada menu lagi): bila memutuskan "muter dulu", total tunggu minimal segini (jarum kencang di bos = beberapa putaran, jarum lambat = 1 putaran)
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
@@ -11325,6 +11325,11 @@ do
 		-- [PATCH v5] saat streak klik cepat penuh: peluang SENGAJA miss (sisanya muter dulu). Nyawa terakhir tidak pernah dikorbankan.
 		AR.missChanceNormal = 0.5 -- barier setelah 3x klik langsung (streakMax): 50% sengaja miss, 50% muter dulu (paksa putar) sesuai menu Putaran Paksa
 		AR.missChanceShort = 0.25 -- barier setelah 2x klik langsung (streakShort): 25% sengaja miss, 75% paksa putar
+		-- [PATCH v8] barier 4x klik langsung: HANYA muncul sebagai barier berikutnya setelah terjadi MISS sengaja, maksimal 1x per ikan
+		AR.streakLong = 4      -- batas klik langsung barier khusus ini
+		AR.missChanceLong = 0.5 -- peluang barier 4x: miss sengaja (sisanya paksa putar). 0 = selalu paksa putar, 1 = selalu miss
+		AR.long4Armed = false  -- true = barier berikutnya adalah barier 4x (diset oleh miss sengaja)
+		AR.long4Used = false   -- true = barier 4x sudah dipakai di ikan ini (reset saat ikan baru)
 		AR.missMax = 2         -- maksimal miss sengaja per ikan (miss ke-3 = ikan lepas)
 		AR.spinRunMax = 2      -- Mode Sedang: bila barier sudah 2x berturut-turut menghasilkan putaran paksa, barier berikutnya OTOMATIS miss sengaja (sampai jatah missMax habis; sisanya putaran paksa)
 		AR.spinRun = 0
@@ -11400,6 +11405,8 @@ do
 					-- paksa muter bila sudah klik langsung beruntun sebanyak AR.streakMax
 					local needStreak = AR.streakMax -- [PATCH v7] bergantian streakMax / streakShort (3 -> 2 -> 3 -> 2)
 					if (tonumber(AR.streakShort) or 0) >= 1 then needStreak = AR.streakCur or AR.streakMax end
+					local isLong = false -- [PATCH v8] barier 4x menggantikan barier berikutnya bila baru terjadi miss
+					if AR.long4Armed and not AR.long4Used then needStreak = AR.streakLong; isLong = true end
 					local forced = (AR.instStreak or 0) >= needStreak -- paksa muter/miss setelah streakMax klik langsung beruntun (barier 3x: 50% muter / 50% miss; barier 2x: 75% muter / 25% miss)
 					local chance = AR_MID_CHANCE
 					AR.slowVal = forced or (first < thr) or (math.random() < chance)
@@ -11407,17 +11414,20 @@ do
 					AR.missActive = false
 					AR.missFired = false
 					if forced then
-						if (tonumber(AR.streakShort) or 0) >= 1 then -- [PATCH v7] barier terpicu -> batas berikutnya digeser (3 -> 2 -> 3 -> 2 ...)
+						if isLong then
+							AR.long4Used = true; AR.long4Armed = false -- barier 4x sekali saja per ikan; urutan 3/2 dilanjutkan seperti biasa
+						elseif (tonumber(AR.streakShort) or 0) >= 1 then -- [PATCH v7] barier terpicu -> batas berikutnya digeser (3 -> 2 -> 3 -> 2 ...)
 							AR.streakCur = (needStreak >= AR.streakMax) and math.min(AR.streakShort, AR.streakMax) or AR.streakMax
 						end
 						-- streak penuh: pilih sengaja MISS atau muter dulu (peluang tergantung batas 3x / 2x). Miss hanya bila nyawa >= 2 dan jatah miss belum habis
 						local hn = tonumber(d.hearts)
-						local missCh = (needStreak >= AR.streakMax) and AR.missChanceNormal or AR.missChanceShort -- barier 3x: 50/50, barier 2x: 25% miss / 75% paksa putar
+						local missCh = isLong and AR.missChanceLong or ((needStreak >= AR.streakMax) and AR.missChanceNormal or AR.missChanceShort) -- barier 3x: 50/50, barier 2x: 25% miss / 75% paksa putar
 						local canMiss = missCh > 0 and (AR.missCount or 0) < AR.missMax and (hn == nil or hn >= 2)
 						local autoMiss = (AR.spinRun or 0) >= AR.spinRunMax -- 2 putaran paksa berturut-turut -> sekarang giliran miss
 						if canMiss and (autoMiss or math.random() < missCh) then
 							AR.missActive = true
 							AR.missCount = (AR.missCount or 0) + 1
+							if not AR.long4Used then AR.long4Armed = true end -- [PATCH v8] miss -> barier berikutnya = 4x klik langsung (sekali per ikan)
 							AR.slowVal = false -- tidak muter; klik dikirim di sudut jarum yang meleset (108-252 derajat dari tengah busur, di luar jendela +-40)
 							AR.slowJit = period * (0.3 + math.random() * 0.4)
 						end
@@ -11533,7 +11543,7 @@ do
 					return
 				end
 				if action == "start" or action == "miss" then AR.slowKey = nil end -- keputusan Sedang dibuat ulang
-				if action == "start" then AR.missCount = 0; AR.instStreak = 0; AR.streakBeat = nil; AR.spinRun = 0; AR.streakCur = AR.streakMax end -- ikan baru: jatah miss & streak mulai dari nol
+				if action == "start" then AR.missCount = 0; AR.instStreak = 0; AR.streakBeat = nil; AR.spinRun = 0; AR.streakCur = AR.streakMax; AR.long4Armed = false; AR.long4Used = false end -- ikan baru: jatah miss & streak mulai dari nol
 				if action == "start" then AR.seq = 0 elseif action == "beat" then AR.seq = (AR.seq or 0) + 1 end -- [PATCH v6] kunci keputusan per beat, tidak bergantung field beatsDone
 				if action ~= "sync" then AR.retry = 0 end
 				-- simpan state lengkap; "sync" dan "miss" tidak selalu membawa semua field, jadi gabungkan dengan yang lama
@@ -11621,7 +11631,7 @@ do
 			})
 			local DESC = {
 				pelan = "Pelan: jarum dibiarkan muter satu putaran penuh dulu, baru diklik.",
-				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Klik langsung beruntun 3x -> beat berikutnya dipaksa: 50% muter, 50% miss sengaja. Barier berikutnya cukup 2x klik langsung (25% miss, 75% muter), lalu balik ke 3x, dst.",
+				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Klik langsung beruntun 3x -> beat berikutnya dipaksa: 50% muter, 50% miss sengaja. Barier berikutnya cukup 2x klik langsung (25% miss, 75% muter), lalu balik ke 3x, dst. Bila terjadi miss, barier berikutnya jadi 4x klik langsung (sekali per ikan).",
 				cepat = "Cepat: diklik begitu jarum pertama kali lewat tengah busur.",
 			}
 			local order = { "pelan", "sedang", "cepat" }
