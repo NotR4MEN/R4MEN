@@ -11304,6 +11304,17 @@ do
 		AR.mode = "cepat"
 		AR.streakMax = 3 -- HANYA Mode Bos: setelah klik langsung berturut-turut sebanyak ini, beat berikutnya WAJIB muter dulu / miss (mode Sedang biasa tidak memakai ini)
 		AR.forceMax = 2  -- putaran paksa: acak 1..forceMax putaran (bisa diatur di kartu "Putaran Paksa")
+		AR.spinDecay = 0.5 -- makin kecil = makin condong ke 1 putaran
+		AR.pickSpins = function(maxN)
+		local total = 0
+		for i = 1, maxN do total += AR.spinDecay ^ (i - 1) end
+		local r = math.random() * total
+		for i = 1, maxN do
+		r -= AR.spinDecay ^ (i - 1)
+		if r <= 0 then return i end
+		end
+		return maxN
+		end
 		AR.instStreak = 0
 		-- [PATCH v4] pengaman streak sekarang menghitung SEMUA klik cepat (berdasar waktu tunggu nyata), bukan hanya yang berlabel "langsung"
 		AR.countShortSpin = false -- false = streak HANYA menghitung klik langsung (tanpa putaran). true = muter pendek (< quickSec) juga dihitung
@@ -11420,7 +11431,7 @@ do
 					if AR.slowVal then
 						if forced then
 							-- streak klik langsung penuh (bos ON maupun OFF): muter 1..forceMax putaran penuh sesuai menu Putaran Paksa, tanpa jeda detik minimal
-							k = math.random(1, AR.forceMax)
+							k = AR.pickSpins(AR.forceMax)
 						else
 							-- total tunggu (detik nyata) sebelum klik: bos = acak bossMinWait..bossMaxWait, biasa = AR_MID_MINWAIT
 							local minWait = AR_MID_MINWAIT
@@ -11429,7 +11440,7 @@ do
 							if forced then
 								-- streak penuh: jeda paksa yang benar-benar terlihat (detik), minimal forceMax putaran acak
 								local fx = AR.forceMinSec + math.random() * (AR.forceMaxSec - AR.forceMinSec)
-								k = math.min(60, math.max(k, math.ceil(fx / period), math.random(1, AR.forceMax)))
+								k = math.min(60, math.max(k, math.ceil(fx / period), AR.pickSpins(AR.forceMax)))
 							end
 						end
 					end
