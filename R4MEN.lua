@@ -8885,7 +8885,7 @@ end
 local keyConflictUI: any = {
 	open = false,
 	titles = {},
-	order = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey", "bossKey" },
+	order = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey" },
 }
 do
 	local ui = keyConflictUI
@@ -9078,7 +9078,6 @@ end
 if settings.reelOk then
 	addKeyRow(13, "Rekam Reel: ON / OFF", "Mulai atau hentikan Rekam Reel tanpa menggerakkan mouse ke panel (bawaan F8). Backspace untuk mengosongkan.", "reelRecKey", true)
 	addKeyRow(14, "Auto Reel: ON / OFF", "Nyalakan atau matikan Auto Reel (bawaan F10). Backspace untuk mengosongkan.", "autoReelKey", true)
-	addKeyRow(15, "Mode Bos (Auto Reel): ON / OFF", "Nyalakan atau matikan Mode Bos tanpa menggerakkan mouse (saat mouse terkunci di air). Backspace untuk mengosongkan.", "bossKey", true)
 end
 refreshKeyUI()
 
@@ -9183,7 +9182,7 @@ text(settingsPage, {
 -- =====================================================
 do
 local MAX_SLOTS = 10
-local KEY_NAMES = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey", "bossKey" }
+local KEY_NAMES = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey" }
 
 local slots: { { name: string, data: any } } = {}
 local remote: RemoteFunction? = nil
@@ -11068,7 +11067,7 @@ end
 -- Merekam: ReelState / SpearHooked (server -> client, isi LENGKAP), ReelBeat / HarpoonFire / TelemetryReport (client -> server),
 -- input pemain, dan HANYA UI di dalam ReelGui (posisi, ukuran, rotasi, warna, teks) selama ReelGui tampil.
 -- Saat dimatikan, hasil otomatis DISALIN ke clipboard (+ file reel_<GameId>.txt) lalu rekaman dikosongkan.
--- Toggle: state.reelRec. Keybind: Settings (settings.reelRecKey, bawaan F8; Auto Reel = settings.autoReelKey, bawaan F10; Mode Bos = settings.bossKey, kosong bawaan).
+-- Toggle: state.reelRec. Keybind: Settings (settings.reelRecKey, bawaan F8; Auto Reel = settings.autoReelKey, bawaan F10).
 -- =====================================================
 do
 	local function buildReel()
@@ -11302,7 +11301,7 @@ do
 		local AR_DEBUG = true      -- cetak keputusan Sedang per beat ke console (F9); ubah ke false bila sudah tidak perlu
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
 		AR.mode = "cepat"
-		AR.streakMax = 3 -- HANYA Mode Bos: setelah klik langsung berturut-turut sebanyak ini, beat berikutnya WAJIB muter dulu / miss (mode Sedang biasa tidak memakai ini)
+		AR.streakMax = 3 -- Mode Sedang: setelah klik langsung berturut-turut sebanyak ini, beat berikutnya WAJIB muter dulu / miss
 		AR.forceMax = 2  -- putaran paksa: acak 1..forceMax putaran (bisa diatur di kartu "Putaran Paksa")
 		AR.spinDecay = 0.5 -- makin kecil = makin condong ke 1 putaran
 		AR.pickSpins = function(maxN)
@@ -11316,33 +11315,24 @@ do
 		return maxN
 		end
 		AR.instStreak = 0
-		AR.streakShort = 2 -- [PATCH v7] Mode Bos ON & OFF: batas bergantian 3 -> 2 -> 3 -> 2. Setelah satu barier (miss / putaran paksa) batas berikutnya = angka ini, lalu balik ke streakMax. 0 = fitur mati
+		AR.streakShort = 2 -- [PATCH v7] Mode Sedang: batas bergantian 3 -> 2 -> 3 -> 2. Setelah satu barier (miss / putaran paksa) batas berikutnya = angka ini, lalu balik ke streakMax. 0 = fitur mati
 		AR.streakCur = AR.streakMax -- batas klik langsung yang sedang berlaku (bergantian otomatis; reset ke streakMax tiap ikan baru)
 		-- [PATCH v4] pengaman streak sekarang menghitung SEMUA klik cepat (berdasar waktu tunggu nyata), bukan hanya yang berlabel "langsung"
 		AR.countShortSpin = false -- false = streak HANYA menghitung klik langsung (tanpa putaran). true = muter pendek (< quickSec) juga dihitung
 		AR.quickSec = 1.0      -- dipakai hanya bila countShortSpin = true: total tunggu < ini (detik) dianggap klik cepat
 		AR.forceMinSec = 1.2   -- jeda paksa minimal (detik) setelah streak penuh
 		AR.forceMaxSec = 2.5   -- jeda paksa maksimal (detik)
-		-- [PATCH v4] profil bos: bila putaran jarum < bossPeriod detik (jarum kencang), "muter dulu" memakai tambahan waktu ACAK dalam detik
-		AR.bossPeriod = 0.8
-		AR.bossMinWait = 0.8
-		AR.bossMaxWait = 1.3
-		AR.bossSlowChance = 0.15 -- BOS (dibalik dari mode biasa): 33% muter dulu, 67% klik langsung. Setelah streakMax x klik langsung berturut-turut tetap dipaksa muter 1..forceMax putaran atau sengaja miss
-		AR.bossChance = 0.55   -- peluang muter dulu khusus jarum kencang
-		AR.bossMin = 0.3       -- tambahan waktu acak minimal (detik)
-		AR.bossMax = 1.4       -- tambahan waktu acak maksimal (detik)
 		-- [PATCH v5] saat streak klik cepat penuh: peluang SENGAJA miss (sisanya muter dulu). Nyawa terakhir tidak pernah dikorbankan.
-		AR.missChance = 0.5    -- 0.5 = 50% sengaja miss, 50% muter dulu. 0 = tidak pernah sengaja miss
-		AR.missChanceNormal = 0.25 -- Mode Bos OFF (mode Sedang biasa): saat streak penuh 25% sengaja miss, 75% muter dulu sesuai menu Putaran Paksa
+		AR.missChanceNormal = 0.5 -- barier setelah 3x klik langsung (streakMax): 50% sengaja miss, 50% muter dulu (paksa putar) sesuai menu Putaran Paksa
+		AR.missChanceShort = 0.25 -- barier setelah 2x klik langsung (streakShort): 25% sengaja miss, 75% paksa putar
 		AR.missMax = 2         -- maksimal miss sengaja per ikan (miss ke-3 = ikan lepas)
-		AR.spinRunMax = 2      -- Mode Bos OFF: bila barier sudah 2x berturut-turut menghasilkan putaran paksa, barier berikutnya OTOMATIS miss sengaja (sampai jatah missMax habis; sisanya putaran paksa)
+		AR.spinRunMax = 2      -- Mode Sedang: bila barier sudah 2x berturut-turut menghasilkan putaran paksa, barier berikutnya OTOMATIS miss sengaja (sampai jatah missMax habis; sisanya putaran paksa)
 		AR.spinRun = 0
 		AR.missCount = 0
 		do
 			local okL, saved = pcall(function() return settings.load("reel_mode.json") end)
 			if okL and type(saved) == "table" and AR_MODES[saved.mode] then AR.mode = saved.mode end
 		end
-		AR.bossMode = false -- Mode Bos SELALU OFF saat script dimuat (status ON/OFF terakhir sengaja tidak dimuat dari reel_boss.json); nyalakan manual lewat kartu "Mode Bos" / keybind
 		-- Putaran paksa (mode Sedang) tersimpan otomatis di reel_forcespin.json; dimuat lagi tiap script dijalankan
 		do
 			local okF, savedF = pcall(function() return settings.load("reel_forcespin.json") end)
@@ -11408,11 +11398,10 @@ do
 					local first = T - now
 					AR.slowKey = sk
 					-- paksa muter bila sudah klik langsung beruntun sebanyak AR.streakMax
-					local needStreak = AR.streakMax -- [PATCH v7] Bos ON maupun OFF: bergantian streakMax / streakShort (3 -> 2 -> 3 -> 2)
+					local needStreak = AR.streakMax -- [PATCH v7] bergantian streakMax / streakShort (3 -> 2 -> 3 -> 2)
 					if (tonumber(AR.streakShort) or 0) >= 1 then needStreak = AR.streakCur or AR.streakMax end
-					local forced = (AR.instStreak or 0) >= needStreak -- paksa muter/miss setelah streakMax klik langsung beruntun (Mode Bos ON: 50/50, Mode Bos OFF: 75% muter / 25% miss)
-					local fast = AR.bossMode == true and (d.titan == true or period < AR.bossPeriod) -- jarum kencang (bos), hanya bila toggle Mode Bos ON
-					local chance = fast and AR.bossSlowChance or AR_MID_CHANCE
+					local forced = (AR.instStreak or 0) >= needStreak -- paksa muter/miss setelah streakMax klik langsung beruntun (barier 3x: 50% muter / 50% miss; barier 2x: 75% muter / 25% miss)
+					local chance = AR_MID_CHANCE
 					AR.slowVal = forced or (first < thr) or (math.random() < chance)
 					AR.slowJit = 0.02 + math.random() * 0.03
 					AR.missActive = false
@@ -11421,11 +11410,11 @@ do
 						if (tonumber(AR.streakShort) or 0) >= 1 then -- [PATCH v7] barier terpicu -> batas berikutnya digeser (3 -> 2 -> 3 -> 2 ...)
 							AR.streakCur = (needStreak >= AR.streakMax) and math.min(AR.streakShort, AR.streakMax) or AR.streakMax
 						end
-						-- streak penuh: pilih 50% sengaja MISS atau 50% muter dulu. Miss hanya bila nyawa >= 2 dan jatah miss belum habis
+						-- streak penuh: pilih sengaja MISS atau muter dulu (peluang tergantung batas 3x / 2x). Miss hanya bila nyawa >= 2 dan jatah miss belum habis
 						local hn = tonumber(d.hearts)
-						local missCh = AR.bossMode == true and AR.missChance or AR.missChanceNormal -- bos ON = missChance (50%), bos OFF = missChanceNormal (25%)
+						local missCh = (needStreak >= AR.streakMax) and AR.missChanceNormal or AR.missChanceShort -- barier 3x: 50/50, barier 2x: 25% miss / 75% paksa putar
 						local canMiss = missCh > 0 and (AR.missCount or 0) < AR.missMax and (hn == nil or hn >= 2)
-						local autoMiss = AR.bossMode ~= true and (AR.spinRun or 0) >= AR.spinRunMax -- 2 putaran paksa berturut-turut -> sekarang giliran miss
+						local autoMiss = (AR.spinRun or 0) >= AR.spinRunMax -- 2 putaran paksa berturut-turut -> sekarang giliran miss
 						if canMiss and (autoMiss or math.random() < missCh) then
 							AR.missActive = true
 							AR.missCount = (AR.missCount or 0) + 1
@@ -11437,12 +11426,11 @@ do
 					local k = 0
 					if AR.slowVal then
 						if forced then
-							-- streak klik langsung penuh (bos ON maupun OFF): muter 1..forceMax putaran penuh sesuai menu Putaran Paksa, tanpa jeda detik minimal
+							-- streak klik langsung penuh (Mode Sedang): muter 1..forceMax putaran penuh sesuai menu Putaran Paksa, tanpa jeda detik minimal
 							k = AR.pickSpins(AR.forceMax)
 						else
-							-- total tunggu (detik nyata) sebelum klik: bos = acak bossMinWait..bossMaxWait, biasa = AR_MID_MINWAIT
+							-- total tunggu (detik nyata) sebelum klik: AR_MID_MINWAIT
 							local minWait = AR_MID_MINWAIT
-							if fast then minWait = AR.bossMinWait + math.random() * (AR.bossMaxWait - AR.bossMinWait) end
 							k = math.min(60, math.max(1, math.ceil((minWait - first) / period)))
 							if forced then
 								-- streak penuh: jeda paksa yang benar-benar terlihat (detik), minimal forceMax putaran acak
@@ -11463,7 +11451,7 @@ do
 					AR.streakBeat = sk
 					AR.note = string.format("%s, putaran %.2fs", AR.missActive and "MISS sengaja" or (AR.slowVal and ("muter dulu x" .. k .. (forced and " paksa" or "")) or "klik langsung"), period)
 					if AR_DEBUG then
-						print(string.format("[AutoReel v4] beat %s: putaran=%.3fs sisa=%.3fs %s -> %s (tambahan putaran=%d, total tunggu=%.2fs) streak=%d/%d%s", sk, period, first, fast and "[BOS]" or "[biasa]", AR.missActive and "MISS SENGAJA" or (AR.slowVal and "muter dulu" or "klik lintasan pertama"), k, T - now, AR.instStreak or 0, needStreak, (forced and " [PAKSA]" or "") .. string.format(" miss=%d/%d nyawa=%s", AR.missCount or 0, AR.missMax, tostring(d.hearts))))
+						print(string.format("[AutoReel v4] beat %s: putaran=%.3fs sisa=%.3fs %s -> %s (tambahan putaran=%d, total tunggu=%.2fs) streak=%d/%d%s", sk, period, first, "[sedang]", AR.missActive and "MISS SENGAJA" or (AR.slowVal and "muter dulu" or "klik lintasan pertama"), k, T - now, AR.instStreak or 0, needStreak, (forced and " [PAKSA]" or "") .. string.format(" miss=%d/%d nyawa=%s", AR.missCount or 0, AR.missMax, tostring(d.hearts))))
 					end
 				else
 					-- keputusan sama: tetap di lintasan yang sama, hanya rapikan waktunya dari state terbaru
@@ -11633,7 +11621,7 @@ do
 			})
 			local DESC = {
 				pelan = "Pelan: jarum dibiarkan muter satu putaran penuh dulu, baru diklik.",
-				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Klik langsung beruntun 3x -> beat berikutnya dipaksa: 75% muter, 25% miss sengaja (Mode Bos ON: 50/50). Batas bergantian 3x, 2x, 3x, dst (Bos ON maupun OFF).",
+				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Klik langsung beruntun 3x -> beat berikutnya dipaksa: 50% muter, 50% miss sengaja. Barier berikutnya cukup 2x klik langsung (25% miss, 75% muter), lalu balik ke 3x, dst.",
 				cepat = "Cepat: diklik begitu jarum pertama kali lewat tengah busur.",
 			}
 			local order = { "pelan", "sedang", "cepat" }
@@ -11740,54 +11728,6 @@ do
 			fpPaint()
 		end
 
-		-- ---------- Kartu "Mode Bos" (Auto Reel): profil khusus lawan bos / jarum kencang, ON/OFF otomatis tersimpan ----------
-		do
-			local card = makeCard(page, 92, 35)
-			text(card, {
-				Text = "Mode Bos (Auto Reel)",
-				Font = Enum.Font.GothamBold,
-				TextSize = 14,
-				Position = UDim2.fromOffset(14, 10),
-				Size = UDim2.new(1, -28, 0, 18),
-			})
-			text(card, {
-				Text = "ON: bos 67% klik langsung / 33% muter dulu; tiap 3x langsung beruntun muter 1-2 putaran / miss. OFF: seperti biasa.",
-				TextSize = 11,
-				TextColor3 = T.sub,
-				TextWrapped = true,
-				TextYAlignment = Enum.TextYAlignment.Top,
-				Position = UDim2.fromOffset(14, 30),
-				Size = UDim2.new(1, -28, 0, 28),
-			})
-			local bb: any = new("TextButton", {
-				Position = UDim2.fromOffset(14, 60),
-				Size = UDim2.new(1, -28, 0, 26),
-				BackgroundColor3 = T.off,
-				Text = "OFF",
-				TextColor3 = T.sub,
-				Font = Enum.Font.GothamBold,
-				TextSize = 12,
-				AutoButtonColor = false,
-			}, card)
-			round(bb, 8)
-			local function bossPaint()
-				local on = AR.bossMode == true
-				bb.Text = on and "ON" or "OFF"
-				bb.BackgroundColor3 = on and T.accent or T.off
-				bb.TextColor3 = on and WHITE or T.sub
-			end
-			local function bossToggle()
-				AR.bossMode = not AR.bossMode
-				bossPaint()
-				toast("Auto Reel: Mode Bos " .. (AR.bossMode and "ON" or "OFF"))
-				pcall(function()
-					settings.save("reel_boss.json", game:GetService("HttpService"):JSONEncode({ boss = AR.bossMode }))
-				end)
-			end
-			settings.bossToggle = bossToggle -- dipakai keybind (Settings > Mode Bos)
-			bb.MouseButton1Click:Connect(bossToggle)
-			bossPaint()
-		end
 	end
 
 	-- =====================================================
@@ -17901,8 +17841,6 @@ track(UIS.InputBegan:Connect(function(input, processed)
 		setFeature("reelRec", not state.reelRec) -- toast ditampilkan oleh Rekam Reel sendiri
 	elseif kc == settings.autoReelKey and settings.reelOk then
 		setFeature("autoReel", not state.autoReel) -- toast ditampilkan oleh Auto Reel sendiri
-	elseif kc == settings.bossKey and settings.reelOk then
-		if settings.bossToggle then settings.bossToggle() end -- toast ditampilkan oleh kartu Mode Bos
 	end
 end))
 
