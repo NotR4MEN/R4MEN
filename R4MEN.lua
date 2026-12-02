@@ -11314,7 +11314,7 @@ do
 		AR.bossPeriod = 0.8
 		AR.bossMinWait = 0.8
 		AR.bossMaxWait = 1.3
-		AR.bossSlowChance = 0.33 -- BOS (dibalik dari mode biasa): 33% muter dulu, 67% klik langsung. Setelah streakMax x klik langsung berturut-turut tetap dipaksa muter 1..forceMax putaran atau sengaja miss
+		AR.bossSlowChance = 0.30 -- BOS (dibalik dari mode biasa): 33% muter dulu, 67% klik langsung. Setelah streakMax x klik langsung berturut-turut tetap dipaksa muter 1..forceMax putaran atau sengaja miss
 		AR.bossChance = 0.55   -- peluang muter dulu khusus jarum kencang
 		AR.bossMin = 0.3       -- tambahan waktu acak minimal (detik)
 		AR.bossMax = 1.4       -- tambahan waktu acak maksimal (detik)
@@ -11322,6 +11322,8 @@ do
 		AR.missChance = 0.5    -- 0.5 = 50% sengaja miss, 50% muter dulu. 0 = tidak pernah sengaja miss
 		AR.missChanceNormal = 0.25 -- Mode Bos OFF (mode Sedang biasa): saat streak penuh 25% sengaja miss, 75% muter dulu sesuai menu Putaran Paksa
 		AR.missMax = 2         -- maksimal miss sengaja per ikan (miss ke-3 = ikan lepas)
+		AR.spinRunMax = 2      -- Mode Bos OFF: bila barier sudah 2x berturut-turut menghasilkan putaran paksa, barier berikutnya OTOMATIS miss sengaja (sampai jatah missMax habis; sisanya putaran paksa)
+		AR.spinRun = 0
 		AR.missCount = 0
 		do
 			local okL, saved = pcall(function() return settings.load("reel_mode.json") end)
@@ -11405,12 +11407,14 @@ do
 						local hn = tonumber(d.hearts)
 						local missCh = AR.bossMode == true and AR.missChance or AR.missChanceNormal -- bos ON = missChance (50%), bos OFF = missChanceNormal (25%)
 						local canMiss = missCh > 0 and (AR.missCount or 0) < AR.missMax and (hn == nil or hn >= 2)
-						if canMiss and math.random() < missCh then
+						local autoMiss = AR.bossMode ~= true and (AR.spinRun or 0) >= AR.spinRunMax -- 2 putaran paksa berturut-turut -> sekarang giliran miss
+						if canMiss and (autoMiss or math.random() < missCh) then
 							AR.missActive = true
 							AR.missCount = (AR.missCount or 0) + 1
 							AR.slowVal = false -- tidak muter; klik dikirim di sudut jarum yang meleset (108-252 derajat dari tengah busur, di luar jendela +-40)
 							AR.slowJit = period * (0.3 + math.random() * 0.4)
 						end
+						if AR.missActive then AR.spinRun = 0 else AR.spinRun = (AR.spinRun or 0) + 1 end -- hitung putaran paksa berturut-turut
 					end
 					local k = 0
 					if AR.slowVal then
@@ -11523,7 +11527,7 @@ do
 					return
 				end
 				if action == "start" or action == "miss" then AR.slowKey = nil end -- keputusan Sedang dibuat ulang
-				if action == "start" then AR.missCount = 0; AR.instStreak = 0; AR.streakBeat = nil end -- ikan baru: jatah miss & streak mulai dari nol
+				if action == "start" then AR.missCount = 0; AR.instStreak = 0; AR.streakBeat = nil; AR.spinRun = 0 end -- ikan baru: jatah miss & streak mulai dari nol
 				if action == "start" then AR.seq = 0 elseif action == "beat" then AR.seq = (AR.seq or 0) + 1 end -- [PATCH v6] kunci keputusan per beat, tidak bergantung field beatsDone
 				if action ~= "sync" then AR.retry = 0 end
 				-- simpan state lengkap; "sync" dan "miss" tidak selalu membawa semua field, jadi gabungkan dengan yang lama
