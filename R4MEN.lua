@@ -11314,7 +11314,7 @@ do
 		AR.bossPeriod = 0.8
 		AR.bossMinWait = 0.8
 		AR.bossMaxWait = 1.3
-		AR.bossSlowChance = 0.25 -- BOS (dibalik dari mode biasa): 33% muter dulu, 67% klik langsung. Setelah streakMax x klik langsung berturut-turut tetap dipaksa muter 1..forceMax putaran atau sengaja miss
+		AR.bossSlowChance = 0.20 -- BOS (dibalik dari mode biasa): 33% muter dulu, 67% klik langsung. Setelah streakMax x klik langsung berturut-turut tetap dipaksa muter 1..forceMax putaran atau sengaja miss
 		AR.bossChance = 0.55   -- peluang muter dulu khusus jarum kencang
 		AR.bossMin = 0.3       -- tambahan waktu acak minimal (detik)
 		AR.bossMax = 1.4       -- tambahan waktu acak maksimal (detik)
