@@ -8,7 +8,7 @@
  kurung siku) di komentar atau kode apa pun di dalam SRC: itu memotong script.
  Cari bagian dengan pencarian teks (nomor baris cepat usang), pakai judul di bawah.
 
- SUSUNAN TAB (9 tab, urutan sidebar = daftar di  for i, name in ipairs({...})
+ SUSUNAN TAB (8 tab, urutan sidebar = daftar di  for i, name in ipairs({...})
  tepat di bawah "GUI: SIDEBAR TAB & HALAMAN"):
 
   1. Movement : Speed, Jump Power, Infinite Jump, Follow Player (+ slider Jarak Berhenti)
@@ -16,10 +16,9 @@
   3. Visual   : Fullbright (+ slider Kecerahan, Jam Dunia), Hilangkan Kabut, FOV, Free Cam
   4. ESP      : ESP Chams (pemain)  ->  ESP NPC / Hewan  ->  Loot & Item ESP (+ pop-up Pin)
   5. Teleport : TP ke Pemain (daftar pemain), Waypoint, Pindah Server (Hop)
-  6. Mini Game: Auto Cut (Mushrooming) / Auto Minigame universal -> Catur -> Ngamen (Auto + Rekam Detail + Timing; Vinyl Spin otomatis mengikuti Auto Ngamen) -> Scan Rarity -> Rekam Minigame + Auto Minigame -> Hasil
-  7. Mining   : Auto Mine, Attack Sambil Mining, Auto Mob, Auto Reroll Race (toggle di atas) -> Target Batu -> Target Mob -> Race yang Dicari -> Posisi & Gerak (Mode Pelan / TP via meriam, posisi meriam per map)
-  8. Debug    : Scan data game, Remote Logger, Perekam Efek Batu (blok "FORGE", dipindah dari script The Forge)
-  9. Settings : Keybind, Ukuran Panel, Config (simpan/muat + toggle pop-up Pin/Daerah),
+  6. Mini Game: Auto Minigame universal -> Catur -> Ngamen (Auto + Rekam Detail + Timing; Vinyl Spin otomatis mengikuti Auto Ngamen) -> Scan Rarity -> Rekam Minigame + Auto Minigame -> Hasil
+  7. Debug    : Scan data game, Remote Logger
+  8. Settings : Keybind, Ukuran Panel, Config (simpan/muat + toggle pop-up Pin/Daerah),
                 Utilitas (Anti-AFK, Unlock FPS), Matikan Semua Fitur, Unload
 
  CARA MEMINDAHKAN FITUR KE TAB LAIN
@@ -31,8 +30,8 @@
   * Menambah/menghapus tab: ubah newPage(...) DAN daftar nama di loop sidebar.
   * Urutan LayoutOrder yang dipakai: Settings = Keybind 0-11 (Ngamen 10-11), Ukuran Panel 12, Config 20-60 (slot save 30+i),
     Utilitas 200, tombol Matikan Semua 300, Unload 301-302.
-    Mini Game = Auto Minigame universal 0-1, Auto Cut 2, Catur 9-14, Ngamen 20-24 (khusus GameId ngamenGameIds; Auto Vinyl Spin terintegrasi), Rekam Reel 30-31 + Auto Reel 32 + Kecepatan 33 + Lama Muter Dulu 34 + Auto Turkey 40-41 (khusus GameId reelGameIds), Scan 100-106. ESP = ESP Chams -2/-1, NPC 1-2, Item 4-5.
-    Visual = Pencahayaan 0-4, Kamera 5-7. Mining = toggle auto 0-4, Target Batu 10-12, Target Mob 20-22, Race 30-31, Posisi & Gerak 40-45. Debug = 0-11.
+    Mini Game = Auto Minigame universal 0-1, Catur 9-14, Ngamen 20-24 (khusus GameId ngamenGameIds; Auto Vinyl Spin terintegrasi), Rekam Reel 30-31 + Auto Reel 32 + Kecepatan 33 + Putaran Paksa 34 + Auto Turkey 40-41 (khusus GameId reelGameIds), Scan 100-106. ESP = ESP Chams -2/-1, NPC 1-2, Item 4-5.
+    Visual = Pencahayaan 0-4, Kamera 5-7. Debug = 0-11.
 
  PETA BAGIAN (judul komentar "-- GUI: ..." di dalam script)
   AUTO-RERUN        : antre queue_on_teleport supaya script jalan lagi setelah pindah server
@@ -44,7 +43,7 @@
   GRIP RESIZE, KOMPONEN (makeCard, addToggleCard, addSliderCard, makeButton)
   HALAMAN MOVEMENT & PHYSICS (+ FOLLOW PLAYER), HALAMAN VISUAL, ESP NPC / HEWAN,
   HALAMAN TELEPORT & ITEM DETECTOR, DATA RARITY, ITEM ESP (runScanner, pop-up Pin, SERVER HOP),
-  FORGE (tab Mining + Debug), waypoint UI, HALAMAN SETTINGS (keybind, ukuran, Anti-AFK), CONFIG, HALAMAN MINI GAME (Auto Cut + Auto Minigame universal), GUI: CATUR (jendela catur + AI + saran langkah),
+  waypoint UI, HALAMAN SETTINGS (keybind, ukuran, Anti-AFK), CONFIG, HALAMAN MINI GAME (Auto Minigame universal), GUI: CATUR (jendela catur + AI + saran langkah),
   PENYIMPANAN FILE LOKAL, TAB SCAN (Rekam Minigame: capture/classifier/pattern evidence), KEYBIND, LABEL DAERAH, UNLOAD, START.
 
  ATURAN PENTING
@@ -144,7 +143,6 @@ local settings: { [string]: any } = {
 	followFallbackNearest = false, -- Follow keybind: kalau tidak ada target/teman, true = ikuti pemain TERDEKAT siapa pun (hati-hati di server ramai)
 	followCatchup = 0, -- Follow Player: kalau > 0, otomatis teleport ke target bila jarak melebihi angka ini (studs). 0 = mati (jalan kaki saja)
 	toggleKey = Enum.KeyCode.K,
-	miniGameIds = {}, -- opsional: GameId Mushrooming untuk pengecekan paling pasti, mis. { 123456789 }
 	autoMiniGameIds = {}, -- GameId game yang punya Lockpick / Safe Dial. Kartu "Auto Minigame" HANYA muncul di game ini. Isi mis. { 123456789 } (lihat GameId di Scan / print(game.GameId))
 	chessGameIds = {}, -- opsional: GameId game catur (kartu Catur HANYA dibuat di game ini). Selain daftar ini, kartu Catur juga otomatis dibuat bila game punya GUI papan catur (ChessUI / 2DBoard). Di game lain tab Mini Game tidak berisi Catur.
 	ngamenGameIds = { 10773205357 }, -- GameId minigame Ngamen (osu!). Kartu Ngamen di tab Mini Game HANYA dibuat di game ini
@@ -158,12 +156,8 @@ local settings: { [string]: any } = {
 	floatDownKey = Enum.KeyCode.PageDown,
 }
 
--- Auto Cut (Jamur) hanya untuk Mushrooming: dikenali lewat GameId ATAU modul khas game-nya.
 -- Perekam Minigame & tab Mini Game tetap ada di semua game.
 settings.autoMiniOk = table.find(settings.autoMiniGameIds, game.GameId) ~= nil -- Auto Minigame (Lockpick/Safe Dial): khusus GameId di autoMiniGameIds
-settings.miniGameOk = table.find(settings.miniGameIds, game.GameId) ~= nil
-	or (ReplicatedStorage:FindFirstChild("WorldConfig", true) ~= nil
-		and ReplicatedStorage:FindFirstChild("RootData", true) ~= nil)
 
 settings.ngamenOk = table.find(settings.ngamenGameIds, game.GameId) ~= nil -- Auto Ngamen / Rekam Detail: khusus GameId di ngamenGameIds
 settings.reelOk = table.find(settings.reelGameIds, game.GameId) ~= nil -- Rekam Reel: khusus GameId di reelGameIds
@@ -174,19 +168,6 @@ end
 if settings.reelOk then
 	settings.reelRecKey = Enum.KeyCode.F8 -- Rekam Reel ON / OFF (bisa diganti di Settings; berguna saat mouse terkunci di bawah air)
 	settings.autoReelKey = Enum.KeyCode.F10 -- Auto Reel ON / OFF (bisa diganti di Settings)
-end
-
--- Fitur The Forge (tab Mining) HANYA aktif di game The Forge. Tab Debug (Scan + Remote Logger) aktif di semua game.
--- Isi forgeGameIds dengan GameId The Forge (lihat baris "GameId: ..." di scan, atau print(game.GameId)), mis. { 123456789 }.
--- Kalau dibiarkan kosong, game dikenali otomatis lewat service khas The Forge (ToolService + RaceService di ReplicatedStorage.Shared).
-settings.forgeGameIds = { 7671049560 } -- GameId The Forge (hasil Scan Rarity; berlaku untuk semua pulau/place di dalam game ini)
-settings.forgeOk = table.find(settings.forgeGameIds, game.GameId) ~= nil
-if not settings.forgeOk and #settings.forgeGameIds == 0 then
-	local okForge, foundForge = pcall(function()
-		local shared = ReplicatedStorage:FindFirstChild("Shared")
-		return shared ~= nil and shared:FindFirstChild("ToolService", true) ~= nil and shared:FindFirstChild("RaceService", true) ~= nil
-	end)
-	settings.forgeOk = okForge and foundForge == true
 end
 
 -- =====================================================
@@ -277,7 +258,6 @@ local state: { [string]: boolean } = {
 	fov = false,
 	follow = false,
 	walkTp = false, -- Mode Walk: semua aksi TP diganti jalan otomatis (untuk map yang me-rollback teleport)
-	autoCut = false, -- Mini Game: Auto Cut jamur (mati saat script dijalankan)
 	autoMinigame = false, -- Mini Game: Auto Minigame universal (mati saat script dijalankan)
 	chess = false, -- Mini Game: saran langkah catur dari papan in-game (mati saat script dijalankan)
 	chessApi = false, -- Mini Game: Stockfish online untuk saran catur (opsional)
@@ -299,7 +279,6 @@ local values: { [string]: number } = {
 	fov = 70,
 	fpsCap = 165, -- Unlock FPS: batas FPS yang dipasang (sesuaikan dengan Hz monitor)
 	npcDist = 50000,
-	cutLead = 5, -- Mini Game: LEAD dalam milidetik (5 = 0.005 dtk)
 	turkeyLead = 12, -- Mini Game: LEAD Auto Turkey dalam milidetik (12 = 0.012 dtk)
 	chessTime = 3, -- Mini Game: batas waktu berpikir saran catur (detik)
 	ngTap = 12, -- Ngamen: offset TAP (ms). Positif = klik lebih awal
@@ -805,7 +784,6 @@ local effects: { [string]: (boolean) -> () } = {
 	freecam = function(on) setFreecam(on) end,
 	antiAfk = function() end,
 	fpsCap = function() end, -- ditangani loop kecil di blok Utilitas (tab Settings)
-	autoCut = function() end, -- diisi blok GUI Mini Game
 	autoMinigame = function() end, -- diisi blok GUI Auto Minigame universal
 	chess = function() end, -- diisi blok GUI Catur
 	chessApi = function() end,
@@ -851,7 +829,6 @@ local function disableAllFeatures()
 	ext.fov(false)
 	clearMarkings()
 	if effects.scanRec then pcall(effects.scanRec, false) end
-	if settings.forgeDisable then pcall(settings.forgeDisable) end -- Forge: hentikan logger & perekam
 	if settings.ngamenDisable then pcall(settings.ngamenDisable) end -- Ngamen: lepas klik tertahan & simpan rekaman
 	if settings.reelDisable then pcall(settings.reelDisable) end -- Rekam Reel: berhenti & salin hasil
 	refreshActive()
@@ -2211,15 +2188,13 @@ end
 local movementPage = newPage("Movement")
 local physicsPage = newPage("Physics")
 local teleportPage = newPage("Teleport")
-newPage("Mini Game") -- halaman Mini Game (Auto Cut + Scan Rarity + Rekam Minigame); diisi blok GUI Mini Game & blok TAB SCAN
-newPage("Mining") -- Forge: Auto Mine / Auto Mob / Auto Reroll Race (diisi blok FORGE)
-newPage("Debug") -- scan data game + Remote Logger: tab ini ada di semua game (di The Forge diisi blok FORGE, di game lain diisi blok DEBUG UNIVERSAL)
+newPage("Mini Game") -- halaman Mini Game (Scan Rarity + Rekam Minigame + minigame lain); diisi blok GUI Mini Game & blok TAB SCAN
+newPage("Debug") -- scan data game + Remote Logger: tab ini ada di semua game (diisi blok DEBUG UNIVERSAL)
 newPage("ESP") -- halaman ESP sendiri (ESP NPC/Hewan + Loot & Item ESP); diakses lewat pages.ESP
 local settingsPage = newPage("Settings")
 local configPage = settingsPage -- Config tidak punya tab sendiri: kontennya ada di tab Settings (bagian "Config")
 
-for i, name in ipairs({ "Movement", "Physics", "Visual", "ESP", "Teleport", "Mini Game", "Mining", "Debug", "Settings" }) do
-	if name == "Mining" and not settings.forgeOk then continue end   -- tab Mining hanya di game The Forge; tab Debug (scan + Remote Logger) ada di SEMUA game
+for i, name in ipairs({ "Movement", "Physics", "Visual", "ESP", "Teleport", "Mini Game", "Debug", "Settings" }) do
 	local b = new("TextButton", {
 		LayoutOrder = i,
 		Size = UDim2.new(1, 0, 0, 38),
@@ -8910,7 +8885,7 @@ end
 local keyConflictUI: any = {
 	open = false,
 	titles = {},
-	order = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "autoCutKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey" },
+	order = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey", "bossKey" },
 }
 do
 	local ui = keyConflictUI
@@ -9095,9 +9070,6 @@ addKeyRow(4, "Tombol Ganti Waypoint", "Pindah ke waypoint berikutnya. Backspace 
 addKeyRow(5, "Float: Naik", "Tahan untuk naik saat Float aktif. Backspace untuk mengosongkan.", "floatUpKey", true)
 addKeyRow(6, "Float: Turun", "Tahan untuk turun saat Float aktif. Backspace untuk mengosongkan.", "floatDownKey", true)
 addKeyRow(7, "Follow: Mulai / Stop", "Mulai ikuti (target terakhir / nama di kotak / teman terdekat) atau berhenti. Backspace untuk mengosongkan.", "followKey", true)
-if settings.miniGameOk then
-	addKeyRow(8, "Auto Cut: ON / OFF", "Nyalakan atau matikan Auto Cut (Mini Game). Belum diatur = kosong. Backspace untuk mengosongkan.", "autoCutKey", true)
-end
 addKeyRow(9, "Rekam Minigame: ON / OFF", "Mulai atau hentikan perekaman minigame. Bisa diganti sesuai tombol pilihanmu.", "recordMiniKey", true)
 if settings.ngamenOk then
 	addKeyRow(10, "Auto Ngamen: ON / OFF", "Nyalakan atau matikan Auto Ngamen (Mini Game). Backspace untuk mengosongkan.", "ngamenKey", true)
@@ -9106,6 +9078,7 @@ end
 if settings.reelOk then
 	addKeyRow(13, "Rekam Reel: ON / OFF", "Mulai atau hentikan Rekam Reel tanpa menggerakkan mouse ke panel (bawaan F8). Backspace untuk mengosongkan.", "reelRecKey", true)
 	addKeyRow(14, "Auto Reel: ON / OFF", "Nyalakan atau matikan Auto Reel (bawaan F10). Backspace untuk mengosongkan.", "autoReelKey", true)
+	addKeyRow(15, "Mode Bos (Auto Reel): ON / OFF", "Nyalakan atau matikan Mode Bos tanpa menggerakkan mouse (saat mouse terkunci di air). Backspace untuk mengosongkan.", "bossKey", true)
 end
 refreshKeyUI()
 
@@ -9210,7 +9183,7 @@ text(settingsPage, {
 -- =====================================================
 do
 local MAX_SLOTS = 10
-local KEY_NAMES = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "autoCutKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey" }
+local KEY_NAMES = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey", "bossKey" }
 
 local slots: { { name: string, data: any } } = {}
 local remote: RemoteFunction? = nil
@@ -9536,287 +9509,10 @@ end
 rebuildSlots()
 
 -- =====================================================
--- GUI: HALAMAN MINI GAME (Auto Cut + Auto Minigame)
+-- GUI: HALAMAN MINI GAME (Auto Minigame)
 -- Dibungkus fungsi sendiri supaya local-nya TIDAK menghabiskan jatah 200 local script utama.
--- Membaca MainUI.Harvest.Bar (Marker + Zone.Perfect), lalu meniru tombol Space saat marker
--- diperkirakan tepat di tengah zona Perfect. Tidak memanggil remote, tidak mengubah data game.
--- Nilai LEAD (ms) = state values.cutLead -> ikut tersimpan di settings.json & slot Config.
 -- =====================================================
 do
-	local function buildMiniGame()
-		local VIM: any = nil
-		pcall(function() VIM = game:GetService("VirtualInputManager") end)
-
-		-- singkirkan Auto Cut versi mandiri lama (kalau masih jalan) supaya tidak menekan dobel
-		do
-			local e = (getgenv and getgenv()) or _G
-			if type(e.__R4MEN_CUT_UNLOAD) == "function" then pcall(e.__R4MEN_CUT_UNLOAD) end
-			e.__R4MEN_CUT_UNLOAD = nil
-			local oldGui = playerGui:FindFirstChild("R4MEN_AutoCut")
-			if oldGui then oldGui:Destroy() end
-		end
-
-		local LEAD_MAX = 25 -- ms. Batas atas penyesuaian (0.025 dtk). Ubah angka ini kalau mau lebih besar.
-		local C: any = {
-			MARGIN = 0.15,      -- marker harus di dalam zona Perfect (dikurangi 15% tiap sisi)
-			HIST_WINDOW = 0.12, -- detik riwayat untuk hitung kecepatan
-			DEBOUNCE = 0.9,     -- jeda minimal antar tekanan pada zona yang SAMA
-			MIN_GAP = 0.15,     -- jeda minimal bila zona sudah pindah (potongan berikutnya)
-			STABLE_FOR = 0.2,   -- bar harus stabil segini lama sebelum menekan
-			HOLD = 0.03,        -- lama Space ditahan
-			FAST_SETTLE = 0.03, -- jalur tekan langsung: zona cukup diam segini lama (2 frame) sebelum ditekan
-			FAST_GAP = 0.06,    -- jalur tekan langsung: jeda minimal setelah tekanan sebelumnya
-			presses = 0, lastErr = nil, lastPress = 0,
-			lastBarW = 0, barChangedAt = 0, lastUi = 0,
-			lastCx = nil, zoneX = -1e9, zoneChangedAt = 0, pressZoneX = -1e9,
-			hist = {}, cache = {}, msg = "Menunggu minigame...",
-		}
-
-		local function shown(inst: Instance): boolean
-			local cur: Instance? = inst
-			while cur and cur ~= playerGui do
-				if cur:IsA("GuiObject") and not cur.Visible then return false end
-				if cur:IsA("ScreenGui") and not cur.Enabled then return false end
-				cur = cur.Parent
-			end
-			return cur == playerGui
-		end
-
-		local function findPath(path: string): any
-			local c = C.cache[path]
-			if c and c.Parent then return c end
-			local cur: any = playerGui
-			for part in string.gmatch(path, "[^%.]+") do
-				cur = cur and cur:FindFirstChild(part)
-			end
-			C.cache[path] = cur
-			return cur
-		end
-
-		local function pressSpace()
-			local ok = false
-			if VIM then
-				ok = pcall(function()
-					VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-					task.wait(C.HOLD)
-					VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-				end)
-			end
-			if not ok and keypress and keyrelease then
-				pcall(keypress, 0x20)
-				task.wait(C.HOLD)
-				pcall(keyrelease, 0x20)
-			end
-		end
-
-		-- ---------- halaman (satu kartu ringkas: toggle + LEAD + status) ----------
-		local page = pages["Mini Game"]
-
-		local card = makeCard(page, 112, 2)
-		text(card, {
-			Text = "Auto Cut (Jamur)",
-			Font = Enum.Font.GothamBold,
-			TextSize = 14,
-			Position = UDim2.fromOffset(14, 10),
-			Size = UDim2.new(1, -84, 0, 18),
-		})
-		text(card, {
-			Text = "Space otomatis di zona Perfect. Telat: +, cepat: -",
-			TextSize = 11,
-			TextColor3 = T.sub,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(14, 30),
-			Size = UDim2.new(1, -84, 0, 14),
-		})
-		switches.autoCut = makeSwitch(card, UDim2.new(1, -14, 0, 25), false, function(on)
-			state.autoCut = on
-			effects.autoCut(on)
-			refreshActive()
-		end, cardGlow(card))
-
-		local minus = makeButton(card, 0, "-", T.off, 26)
-		minus.Size = UDim2.fromOffset(34, 26)
-		minus.Position = UDim2.fromOffset(14, 52)
-		hover(minus, T.off)
-
-		local plus = makeButton(card, 0, "+", T.off, 26)
-		plus.AnchorPoint = Vector2.new(1, 0)
-		plus.Size = UDim2.fromOffset(34, 26)
-		plus.Position = UDim2.new(1, -14, 0, 52)
-		hover(plus, T.off)
-
-		local box = new("TextBox", {
-			Position = UDim2.fromOffset(54, 52),
-			Size = UDim2.new(1, -108, 0, 26),
-			BackgroundColor3 = T.bg,
-			TextColor3 = T.text,
-			Font = Enum.Font.GothamBold,
-			TextSize = 12,
-			ClearTextOnFocus = false,
-			BorderSizePixel = 0,
-			Text = "",
-		}, card)
-		round(box, 8)
-		stroke(box, T.stroke, 1, 0.3)
-
-		local function setLead(ms: number)
-			ms = math.clamp(math.floor(ms * 10 + 0.5) / 10, 0, LEAD_MAX)
-			values.cutLead = ms
-			box.Text = string.format("LEAD  %.3f dtk", ms / 1000)
-		end
-		sliderSetters.cutLead = setLead -- supaya ikut dimuat dari settings.json / slot Config
-		setLead(values.cutLead)
-
-		minus.MouseButton1Click:Connect(function() setLead(values.cutLead - 1) end)
-		plus.MouseButton1Click:Connect(function() setLead(values.cutLead + 1) end)
-		box.FocusLost:Connect(function()
-			local raw = string.gsub(box.Text, ",", ".")
-			local n = tonumber(string.match(raw, "%d+%.?%d*") or "")
-			if n then
-				setLead(n * 1000) -- ketik dalam detik, mis. 0.005 atau 0,005
-			else
-				setLead(values.cutLead)
-			end
-		end)
-		box.Focused:Connect(function()
-			box.Text = string.format("%.3f", values.cutLead / 1000)
-		end)
-
-		local sLbl = text(card, {
-			Text = C.msg,
-			TextSize = 10,
-			TextColor3 = T.sub,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(14, 88),
-			Size = UDim2.new(1, -28, 0, 14),
-		})
-
-		-- ---------- efek toggle ----------
-		effects.autoCut = function(on: boolean)
-			table.clear(C.hist)
-			C.lastBarW = 0
-			C.msg = on and "Aktif. Tekan E di jamur." or "Dimatikan."
-			sLbl.Text = C.msg
-		end
-
-		-- ---------- logika (satu koneksi, ikut dibersihkan oleh unload lewat track) ----------
-		track(RunService.RenderStepped:Connect(function()
-			if unloaded then return end
-			local hist = C.hist
-			local now = os.clock()
-
-			if not state.autoCut then
-				if #hist > 0 then table.clear(hist) end
-				return
-			end
-
-			local bar = findPath("MainUI.Harvest.Bar")
-			local marker = findPath("MainUI.Harvest.Bar.Marker")
-			local target = findPath("MainUI.Harvest.Bar.Zone.Perfect")
-			if not (bar and marker and target) or not shown(marker) then
-				table.clear(hist)
-				if now - C.lastUi > 0.25 then
-					C.lastUi = now
-					sLbl.Text = "Menunggu minigame... | tekan: " .. C.presses
-				end
-				return
-			end
-
-			-- tunggu animasi muncul selesai (lebar bar berhenti berubah)
-			local bw = bar.AbsoluteSize.X
-			if math.abs(bw - C.lastBarW) > 0.5 then
-				C.lastBarW, C.barChangedAt = bw, now
-				table.clear(hist)
-				return
-			end
-			if now - C.barChangedAt < C.STABLE_FOR then return end
-
-			local cx = marker.AbsolutePosition.X + marker.AbsoluteSize.X / 2
-			-- marker melompat jauh dalam 1 frame (reset setelah potongan): buang riwayat lama
-			if C.lastCx and math.abs(cx - C.lastCx) > bw * 0.3 then table.clear(hist) end
-			C.lastCx = cx
-			hist[#hist + 1] = { now, cx }
-			while #hist > 0 and now - hist[1][1] > C.HIST_WINDOW do table.remove(hist, 1) end
-			-- riwayat belum cukup (mis. marker baru melompat): jalur "tekan langsung" di bawah tetap boleh jalan,
-			-- jalur prediksi (butuh kecepatan) otomatis nonaktif karena vel = 0
-			local first = hist[1]
-			local dt = now - first[1]
-			local vel = (#hist >= 3 and dt > 0) and (cx - first[2]) / dt or 0
-
-			local pw = target.AbsoluteSize.X
-			if pw < 6 then return end
-			local pl = target.AbsolutePosition.X + pw * C.MARGIN
-			local pr = target.AbsolutePosition.X + pw * (1 - C.MARGIN)
-			local center = target.AbsolutePosition.X + pw / 2
-
-			local lead = (values.cutLead or 5) / 1000
-
-			-- zona Perfect pindah = potongan berikutnya; tunggu zona diam sebentar sebelum menekan
-			local zx = target.AbsolutePosition.X
-			if math.abs(zx - C.zoneX) > 0.5 then C.zoneX, C.zoneChangedAt = zx, now end
-			local zoneSettled = now - C.zoneChangedAt > 0.08
-			-- [FIX] zona dianggap "sudah pindah" (= potongan baru) walau hanya bergeser sedikit (>0.5 px) atau
-			-- ukurannya berubah. Dulu ambangnya 3 px: geseran kecil tidak dikenali, sehingga harus menunggu
-			-- DEBOUNCE 0.9 dtk (melewatkan satu putaran marker) baru bisa perfect lagi.
-			local zoneMoved = math.abs(zx - C.pressZoneX) > 0.2 or math.abs(pw - (C.pressZoneW or pw)) > 0.2
-
-			-- [FIX] sinyal kedua yang TIDAK bergantung pada zona: setelah menekan, begitu marker menjauh dari
-			-- titik tekan (lebih dari 1x lebar zona Perfect) lalu kembali, itu pasti putaran/potongan baru,
-			-- jadi boleh ditekan lagi walau zona tidak bergeser sama sekali.
-			if C.pressCenter and not C.left and math.abs(cx - C.pressCenter) > math.max(pw, 10) then
-				C.left = true
-			end
-			local rearmed = zoneMoved or C.left == true
-
-			-- waktu sampai marker tiba di TENGAH Perfect (negatif = sudah lewat / menjauh)
-			local tta = math.huge
-			if math.abs(vel) > 5 then tta = (center - cx) / vel end
-
-			if now - C.lastUi > 0.1 then
-				C.lastUi = now
-				local errTxt = "-"
-				if C.lastErr then
-					errTxt = string.format("%+.1f px (%s)", C.lastErr, C.lastErr > 0 and "telat" or "cepat")
-				end
-				sLbl.Text = string.format("marker %.0f/%.0f | tekan: %d | selisih: %s",
-					cx, center, C.presses, errTxt)
-			end
-
-			local frame = 1 / 60
-
-			-- [FIX] JALUR "TEKAN LANGSUNG": zona Perfect baru saja pindah/bergeser (potongan baru) dan marker
-			-- SEDANG berada di dalam zona -> tekan sekarang juga, tanpa menunggu marker memutar satu putaran.
-			-- Satu zona hanya ditekan sekali (pressZoneX dicatat), jadi tidak bisa dobel.
-			if zoneMoved and cx >= pl and cx <= pr
-				and now - C.zoneChangedAt > C.FAST_SETTLE
-				and now - C.lastPress > C.FAST_GAP then
-				C.lastPress = now
-				C.pressZoneX = zx
-				C.pressZoneW = pw
-				C.pressCenter = center
-				C.left = false
-				C.lastErr = (cx - center) * (vel >= 0 and 1 or -1)
-				C.presses += 1
-				task.spawn(pressSpace)
-				return
-			end
-
-			if tta >= math.min(-frame, lead - frame) and tta <= lead + frame * 0.5
-				and cx >= pl - math.abs(vel) * lead and cx <= pr + math.abs(vel) * lead
-				and zoneSettled
-				and (now - C.lastPress > C.DEBOUNCE or (rearmed and now - C.lastPress > C.MIN_GAP)) then
-				C.lastPress = now
-				C.pressZoneX = zx
-				C.pressZoneW = pw
-				C.pressCenter = center
-				C.left = false
-				-- positif = terlambat (lewat tengah searah gerak), negatif = terlalu cepat
-				C.lastErr = (cx - center) * (vel >= 0 and 1 or -1)
-				C.presses += 1
-				task.spawn(pressSpace)
-			end
-		end))
-	end
 	local function buildUniversalAuto()
 		local VIM: any = nil
 		pcall(function() VIM = game:GetService("VirtualInputManager") end)
@@ -10108,9 +9804,6 @@ do
 	if settings.autoMiniOk then
 		sectionLabel(pages["Mini Game"], 0, "Auto Mini Game")
 		buildUniversalAuto()
-	end
-	if settings.miniGameOk then
-		buildMiniGame()
 	end
 end
 
@@ -11375,7 +11068,7 @@ end
 -- Merekam: ReelState / SpearHooked (server -> client, isi LENGKAP), ReelBeat / HarpoonFire / TelemetryReport (client -> server),
 -- input pemain, dan HANYA UI di dalam ReelGui (posisi, ukuran, rotasi, warna, teks) selama ReelGui tampil.
 -- Saat dimatikan, hasil otomatis DISALIN ke clipboard (+ file reel_<GameId>.txt) lalu rekaman dikosongkan.
--- Toggle: state.reelRec. Keybind: Settings (settings.reelRecKey, bawaan F8; Auto Reel = settings.autoReelKey, bawaan F10).
+-- Toggle: state.reelRec. Keybind: Settings (settings.reelRecKey, bawaan F8; Auto Reel = settings.autoReelKey, bawaan F10; Mode Bos = settings.bossKey, kosong bawaan).
 -- =====================================================
 do
 	local function buildReel()
@@ -11602,22 +11295,47 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0.67 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
+		local AR_MID_CHANCE = 0.47 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
 		local AR_MID_FRAC = 0      -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); 0 = dimatikan, jadi peluang murni AR_MID_CHANCE (naikkan ke 0.25 bila mau ada pemaksaan muter saat lintasan pertama terlalu mepet)
-		local AR_MID_MINWAIT = 0.6 -- detik: bila memutuskan "muter dulu", total tunggu minimal segini (jarum kencang di bos = beberapa putaran, jarum lambat = 1 putaran)
+		local AR_MID_MINWAIT = 0.8 -- detik (tetap, tidak ada menu lagi): bila memutuskan "muter dulu", total tunggu minimal segini (jarum kencang di bos = beberapa putaran, jarum lambat = 1 putaran)
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
 		local AR_DEBUG = true      -- cetak keputusan Sedang per beat ke console (F9); ubah ke false bila sudah tidak perlu
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
 		AR.mode = "cepat"
+		AR.streakMax = 3 -- HANYA Mode Bos: setelah klik langsung berturut-turut sebanyak ini, beat berikutnya WAJIB muter dulu / miss (mode Sedang biasa tidak memakai ini)
+		AR.forceMax = 2  -- putaran paksa: acak 1..forceMax putaran (bisa diatur di kartu "Putaran Paksa")
+		AR.instStreak = 0
+		-- [PATCH v4] pengaman streak sekarang menghitung SEMUA klik cepat (berdasar waktu tunggu nyata), bukan hanya yang berlabel "langsung"
+		AR.countShortSpin = false -- false = streak HANYA menghitung klik langsung (tanpa putaran). true = muter pendek (< quickSec) juga dihitung
+		AR.quickSec = 1.0      -- dipakai hanya bila countShortSpin = true: total tunggu < ini (detik) dianggap klik cepat
+		AR.forceMinSec = 1.2   -- jeda paksa minimal (detik) setelah streak penuh
+		AR.forceMaxSec = 2.5   -- jeda paksa maksimal (detik)
+		-- [PATCH v4] profil bos: bila putaran jarum < bossPeriod detik (jarum kencang), "muter dulu" memakai tambahan waktu ACAK dalam detik
+		AR.bossPeriod = 0.8
+		AR.bossMinWait = 0.8
+		AR.bossMaxWait = 1.3
+		AR.bossSlowChance = 0.25 -- BOS (dibalik dari mode biasa): 33% muter dulu, 67% klik langsung. Setelah streakMax x klik langsung berturut-turut tetap dipaksa muter 1..forceMax putaran atau sengaja miss
+		AR.bossChance = 0.55   -- peluang muter dulu khusus jarum kencang
+		AR.bossMin = 0.3       -- tambahan waktu acak minimal (detik)
+		AR.bossMax = 1.4       -- tambahan waktu acak maksimal (detik)
+		-- [PATCH v5] saat streak klik cepat penuh: peluang SENGAJA miss (sisanya muter dulu). Nyawa terakhir tidak pernah dikorbankan.
+		AR.missChance = 0.5    -- 0.5 = 50% sengaja miss, 50% muter dulu. 0 = tidak pernah sengaja miss
+		AR.missMax = 2         -- maksimal miss sengaja per ikan (miss ke-3 = ikan lepas)
+		AR.missCount = 0
 		do
 			local okL, saved = pcall(function() return settings.load("reel_mode.json") end)
 			if okL and type(saved) == "table" and AR_MODES[saved.mode] then AR.mode = saved.mode end
 		end
-		-- Lama "muter dulu" (mode Sedang) tersimpan otomatis di reel_minwait.json; dimuat lagi tiap script dijalankan
+		AR.bossMode = false -- Mode Bos default ON (bisa dimatikan di kartu "Mode Bos"); tersimpan di reel_boss.json
 		do
-			local okM, savedM = pcall(function() return settings.load("reel_minwait.json") end)
-			if okM and type(savedM) == "table" and type(savedM.minwait) == "number" then
-				AR_MID_MINWAIT = math.clamp(math.floor(savedM.minwait * 10 + 0.5) / 10, 0.3, 3)
+			local okB, savedB = pcall(function() return settings.load("reel_boss.json") end)
+			if okB and type(savedB) == "table" and type(savedB.boss) == "boolean" then AR.bossMode = savedB.boss end
+		end
+		-- Putaran paksa (mode Sedang) tersimpan otomatis di reel_forcespin.json; dimuat lagi tiap script dijalankan
+		do
+			local okF, savedF = pcall(function() return settings.load("reel_forcespin.json") end)
+			if okF and type(savedF) == "table" and type(savedF.forcemax) == "number" then
+				AR.forceMax = math.clamp(math.floor(savedF.forcemax + 0.5), 1, 5)
 			end
 		end
 		local arLbl: any = nil
@@ -11671,27 +11389,69 @@ do
 			if mode == "pelan" then
 				T = T + period + math.random() * 0.05
 			elseif mode == "sedang" then
-				local sk = tostring(d.beatsDone or 0)
+				local sk = tostring(AR.seq or 0) .. ":" .. tostring(d.beatsDone or d.bars or 0) -- [PATCH v6] dulu hanya beatsDone (di bos tidak ada -> selalu "0" -> klik instan terus)
 				if AR.slowKey ~= sk then
 					-- keputusan BARU, dibuat SEKALI per beat (bukan tiap pesan server)
 					local thr = math.min(AR_MID_MIN, period * AR_MID_FRAC)
 					local first = T - now
 					AR.slowKey = sk
-					AR.slowVal = (first < thr) or (math.random() < AR_MID_CHANCE)
+					-- paksa muter bila sudah klik langsung beruntun sebanyak AR.streakMax
+					local forced = AR.bossMode == true and (AR.instStreak or 0) >= AR.streakMax -- paksa muter/miss HANYA saat Mode Bos ON; farming biasa tidak kena
+					local fast = AR.bossMode == true and (d.titan == true or period < AR.bossPeriod) -- jarum kencang (bos), hanya bila toggle Mode Bos ON
+					local chance = fast and AR.bossSlowChance or AR_MID_CHANCE
+					AR.slowVal = forced or (first < thr) or (math.random() < chance)
 					AR.slowJit = 0.02 + math.random() * 0.03
+					AR.missActive = false
+					AR.missFired = false
+					if forced then
+						-- streak penuh: pilih 50% sengaja MISS atau 50% muter dulu. Miss hanya bila nyawa >= 2 dan jatah miss belum habis
+						local hn = tonumber(d.hearts)
+						local canMiss = AR.missChance > 0 and (AR.missCount or 0) < AR.missMax and (hn == nil or hn >= 2)
+						if canMiss and math.random() < AR.missChance then
+							AR.missActive = true
+							AR.missCount = (AR.missCount or 0) + 1
+							AR.slowVal = false -- tidak muter; klik dikirim di sudut jarum yang meleset (108-252 derajat dari tengah busur, di luar jendela +-40)
+							AR.slowJit = period * (0.3 + math.random() * 0.4)
+						end
+					end
 					local k = 0
 					if AR.slowVal then
-						-- v3: jumlah putaran tambahan supaya total tunggu >= AR_MID_MINWAIT (minimal 1 putaran)
-						k = math.min(40, math.max(1, math.ceil((AR_MID_MINWAIT - first) / period)))
+						if forced and fast then
+							-- BOS, streak klik langsung penuh: muter 1..forceMax putaran penuh (bawaan 1 atau 2 kali), tanpa jeda detik minimal
+							k = math.random(1, AR.forceMax)
+						else
+							-- total tunggu (detik nyata) sebelum klik: bos = acak bossMinWait..bossMaxWait, biasa = AR_MID_MINWAIT
+							local minWait = AR_MID_MINWAIT
+							if fast then minWait = AR.bossMinWait + math.random() * (AR.bossMaxWait - AR.bossMinWait) end
+							k = math.min(60, math.max(1, math.ceil((minWait - first) / period)))
+							if forced then
+								-- streak penuh: jeda paksa yang benar-benar terlihat (detik), minimal forceMax putaran acak
+								local fx = AR.forceMinSec + math.random() * (AR.forceMaxSec - AR.forceMinSec)
+								k = math.min(60, math.max(k, math.ceil(fx / period), math.random(1, AR.forceMax)))
+							end
+						end
 					end
 					AR.tgt = T + k * period -- lintasan yang dipilih (tanpa jeda acak)
 					T = AR.tgt + AR.slowJit
-					AR.note = string.format("%s, putaran %.2fs", AR.slowVal and ("muter dulu x" .. k) or "klik langsung", period)
+					-- streak dihitung dari waktu tunggu NYATA: klik cepat (langsung ATAU muter pendek) menambah, jeda panjang/paksa mereset
+					local quickClick = (k == 0) or (AR.countShortSpin and (T - now) < AR.quickSec)
+					if forced or AR.missActive or not quickClick then
+						AR.instStreak = 0
+					elseif AR.streakBeat ~= sk then
+						AR.instStreak = (AR.instStreak or 0) + 1 -- beat yang sama diundi ulang setelah miss: tidak dihitung dua kali
+					end
+					AR.streakBeat = sk
+					AR.note = string.format("%s, putaran %.2fs", AR.missActive and "MISS sengaja" or (AR.slowVal and ("muter dulu x" .. k .. (forced and " paksa" or "")) or "klik langsung"), period)
 					if AR_DEBUG then
-						print(string.format("[AutoReel v3] beat %s: putaran=%.3fs sisa=%.3fs ambang=%.3fs -> %s (tambahan putaran=%d, total tunggu=%.2fs)", sk, period, first, thr, AR.slowVal and "muter dulu" or "klik lintasan pertama", k, T - now))
+						print(string.format("[AutoReel v4] beat %s: putaran=%.3fs sisa=%.3fs %s -> %s (tambahan putaran=%d, total tunggu=%.2fs) streak=%d%s", sk, period, first, fast and "[BOS]" or "[biasa]", AR.missActive and "MISS SENGAJA" or (AR.slowVal and "muter dulu" or "klik lintasan pertama"), k, T - now, AR.instStreak or 0, (forced and " [PAKSA]" or "") .. string.format(" miss=%d/%d nyawa=%s", AR.missCount or 0, AR.missMax, tostring(d.hearts))))
 					end
 				else
 					-- keputusan sama: tetap di lintasan yang sama, hanya rapikan waktunya dari state terbaru
+					if AR.missFired then -- miss sengaja sudah terkirim: klik berikutnya HARUS membidik tengah busur (jangan miss dua kali)
+						AR.missFired = false
+						AR.missActive = false
+						AR.slowJit = 0.03
+					end
 					local jit = AR.slowJit or 0.03
 					local base = T + math.floor((AR.tgt - T) / period + 0.5) * period
 					-- v2: yang dibatasi adalah WAKTU KLIK (base + jeda), bukan pusat busur; pesan sync yang datang tepat
@@ -11712,8 +11472,8 @@ do
 			local my = AR.token
 			local T = arNextCenter(d, workspace:GetServerTimeNow())
 			if not T then return end
-			local beats = tonumber(d.beats) or 0
-			local done = tonumber(d.beatsDone) or 0
+			local beats = tonumber(d.beats) or tonumber(d.barsNeed) or 0
+			local done = tonumber(d.beatsDone) or tonumber(d.bars) or 0
 			local note = (AR.mode == "sedang" and AR.note) and (" [" .. AR.note .. "]") or ""
 			arStatus(string.format("Beat %d/%d: menunggu jarum di tengah busur...%s", math.min(done + 1, math.max(beats, 1)), beats, note))
 			task.spawn(function()
@@ -11728,6 +11488,7 @@ do
 				end
 				if gone() then return end
 				arClick()
+				if AR.missActive then AR.missActive = false; AR.missFired = true end
 				arStatus(string.format("Beat %d/%d: klik terkirim", math.min(done + 1, math.max(beats, 1)), beats))
 				-- bila server tidak membalas, hitung ulang dari state terakhir (lintasan berikutnya)
 				task.delay(AR_WATCH, function()
@@ -11756,14 +11517,16 @@ do
 					return
 				end
 				-- "beat" sesudah klik terakhir: server segera kirim "landing", jangan klik lagi
-				local beats = tonumber(data.beats) or 0
-				local done = tonumber(data.beatsDone) or 0
+				local beats = tonumber(data.beats) or tonumber(data.barsNeed) or tonumber(AR.last and AR.last.barsNeed) or 0 -- [PATCH v6] bos memakai barsNeed/bars
+				local done = tonumber(data.beatsDone) or tonumber(data.bars) or 0
 				if action == "beat" and beats > 0 and done >= beats then
 					AR.token += 1
 					arStatus("Beat terakhir kena - menunggu pendaratan...")
 					return
 				end
 				if action == "start" or action == "miss" then AR.slowKey = nil end -- keputusan Sedang dibuat ulang
+				if action == "start" then AR.missCount = 0; AR.instStreak = 0; AR.streakBeat = nil end -- ikan baru: jatah miss & streak mulai dari nol
+				if action == "start" then AR.seq = 0 elseif action == "beat" then AR.seq = (AR.seq or 0) + 1 end -- [PATCH v6] kunci keputusan per beat, tidak bergantung field beatsDone
 				if action ~= "sync" then AR.retry = 0 end
 				-- simpan state lengkap; "sync" dan "miss" tidak selalu membawa semua field, jadi gabungkan dengan yang lama
 				local merged: any = {}
@@ -11801,6 +11564,7 @@ do
 			AR.token += 1
 			if on then
 				arHook()
+				if AR_DEBUG then print("[AutoReel v4] aktif, mode = " .. tostring(AR.mode) .. (AR.mode ~= "sedang" and " (pengaman streak & profil bos HANYA jalan di mode Sedang)" or "")) end
 				arStatus("Aktif - tembak ikan seperti biasa, minigame diurus otomatis")
 				toast("Auto Reel: ON - tembak manual, beat diklik otomatis")
 			else
@@ -11849,7 +11613,7 @@ do
 			})
 			local DESC = {
 				pelan = "Pelan: jarum dibiarkan muter satu putaran penuh dulu, baru diklik.",
-				sedang = "Sedang: sedikit lebih lambat dari Cepat; sering muter dulu (lama minimal diatur di kartu bawah).",
+				sedang = "Sedang: 67% muter dulu, 33% klik langsung (acak). Pengaman klik beruntun hanya aktif di Mode Bos.",
 				cepat = "Cepat: diklik begitu jarum pertama kali lewat tengah busur.",
 			}
 			local order = { "pelan", "sedang", "cepat" }
@@ -11889,19 +11653,19 @@ do
 			paint()
 		end
 
-		-- ---------- Kartu lama "muter dulu" (mode Sedang): atur AR_MID_MINWAIT dengan tombol - / + (otomatis tersimpan) ----------
+		-- ---------- Kartu "Putaran Paksa" (mode Sedang): jumlah putaran maksimum saat dipaksa muter, tombol - / + (otomatis tersimpan) ----------
 		do
-			local MW_MIN, MW_MAX, MW_STEP = 0.3, 3, 0.1
+			local FP_MIN, FP_MAX, FP_STEP = 1, 5, 1
 			local card = makeCard(page, 92, 34)
 			text(card, {
-				Text = "Lama Muter Dulu (mode Sedang)",
+				Text = "Putaran Paksa (Mode Bos)",
 				Font = Enum.Font.GothamBold,
 				TextSize = 14,
 				Position = UDim2.fromOffset(14, 10),
 				Size = UDim2.new(1, -28, 0, 18),
 			})
 			text(card, {
-				Text = "Minimal lama jarum muter sebelum diklik. Naikkan bila di bos masih terasa langsung klik.",
+				Text = "Setelah klik langsung " .. tostring(AR.streakMax) .. "x berturut-turut, beat berikutnya wajib muter dulu 1 sampai angka ini (acak). Hanya aktif saat Mode Bos ON.",
 				TextSize = 11,
 				TextColor3 = T.sub,
 				TextWrapped = true,
@@ -11916,24 +11680,27 @@ do
 				Position = UDim2.new(0.3, 4, 0, 60),
 				Size = UDim2.new(0.4, -8, 0, 26),
 			})
-			local function mwPaint()
-				valLbl.Text = string.format("%.1f detik", AR_MID_MINWAIT)
+			local function fpPaint()
+				if AR.forceMax <= 1 then
+					valLbl.Text = "1 putaran"
+				else
+					valLbl.Text = string.format("1 - %d putaran", AR.forceMax)
+				end
 			end
-			local function mwStep(delta: number)
-				local v = math.floor((AR_MID_MINWAIT + delta) * 10 + 0.5) / 10
-				v = math.clamp(v, MW_MIN, MW_MAX)
-				if v == AR_MID_MINWAIT then
-					toast(string.format("Lama muter dulu sudah di batas %.1f detik", v))
+			local function fpStep(delta: number)
+				local v = math.clamp(AR.forceMax + delta, FP_MIN, FP_MAX)
+				if v == AR.forceMax then
+					toast(string.format("Putaran paksa sudah di batas %d", v))
 					return
 				end
-				AR_MID_MINWAIT = v
-				mwPaint()
-				toast(string.format("Lama muter dulu: %.1f detik", v))
+				AR.forceMax = v
+				fpPaint()
+				toast(string.format("Putaran paksa: 1 - %d putaran", v))
 				pcall(function()
-					settings.save("reel_minwait.json", game:GetService("HttpService"):JSONEncode({ minwait = v }))
+					settings.save("reel_forcespin.json", game:GetService("HttpService"):JSONEncode({ forcemax = v }))
 				end)
 			end
-			local function mwBtn(label: string, pos: UDim2, size: UDim2, delta: number)
+			local function fpBtn(label: string, pos: UDim2, size: UDim2, delta: number)
 				local b = new("TextButton", {
 					Position = pos,
 					Size = size,
@@ -11946,11 +11713,60 @@ do
 				}, card)
 				round(b, 8)
 				hover(b, T.accent)
-				b.MouseButton1Click:Connect(function() mwStep(delta) end)
+				b.MouseButton1Click:Connect(function() fpStep(delta) end)
 			end
-			mwBtn("-", UDim2.new(0, 14, 0, 60), UDim2.new(0.3, -14, 0, 26), -MW_STEP)
-			mwBtn("+", UDim2.new(0.7, 4, 0, 60), UDim2.new(0.3, -18, 0, 26), MW_STEP)
-			mwPaint()
+			fpBtn("-", UDim2.new(0, 14, 0, 60), UDim2.new(0.3, -14, 0, 26), -FP_STEP)
+			fpBtn("+", UDim2.new(0.7, 4, 0, 60), UDim2.new(0.3, -18, 0, 26), FP_STEP)
+			fpPaint()
+		end
+
+		-- ---------- Kartu "Mode Bos" (Auto Reel): profil khusus lawan bos / jarum kencang, ON/OFF otomatis tersimpan ----------
+		do
+			local card = makeCard(page, 92, 35)
+			text(card, {
+				Text = "Mode Bos (Auto Reel)",
+				Font = Enum.Font.GothamBold,
+				TextSize = 14,
+				Position = UDim2.fromOffset(14, 10),
+				Size = UDim2.new(1, -28, 0, 18),
+			})
+			text(card, {
+				Text = "ON: bos 67% klik langsung / 33% muter dulu; tiap 3x langsung beruntun muter 1-2 putaran / miss. OFF: seperti biasa.",
+				TextSize = 11,
+				TextColor3 = T.sub,
+				TextWrapped = true,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				Position = UDim2.fromOffset(14, 30),
+				Size = UDim2.new(1, -28, 0, 28),
+			})
+			local bb: any = new("TextButton", {
+				Position = UDim2.fromOffset(14, 60),
+				Size = UDim2.new(1, -28, 0, 26),
+				BackgroundColor3 = T.off,
+				Text = "OFF",
+				TextColor3 = T.sub,
+				Font = Enum.Font.GothamBold,
+				TextSize = 12,
+				AutoButtonColor = false,
+			}, card)
+			round(bb, 8)
+			local function bossPaint()
+				local on = AR.bossMode == true
+				bb.Text = on and "ON" or "OFF"
+				bb.BackgroundColor3 = on and T.accent or T.off
+				bb.TextColor3 = on and WHITE or T.sub
+			end
+			local function bossToggle()
+				AR.bossMode = not AR.bossMode
+				bossPaint()
+				toast("Auto Reel: Mode Bos " .. (AR.bossMode and "ON" or "OFF"))
+				pcall(function()
+					settings.save("reel_boss.json", game:GetService("HttpService"):JSONEncode({ boss = AR.bossMode }))
+				end)
+			end
+			settings.bossToggle = bossToggle -- dipakai keybind (Settings > Mode Bos)
+			bb.MouseButton1Click:Connect(bossToggle)
+			bossPaint()
 		end
 	end
 
@@ -11970,12 +11786,15 @@ do
 		local VIM: any = nil
 		pcall(function() VIM = game:GetService("VirtualInputManager") end)
 
-		local LEAD_MAX = 60 -- ms. Batas atas penyesuaian LEAD
+		local LEAD_MAX = 150 -- ms. Batas atas penyesuaian LEAD (dinaikkan dari 60 agar auto-kalibrasi bisa menutup delay input + ping)
 		local TK: any = {
 			HIST_WINDOW = 0.12, -- detik riwayat untuk hitung kecepatan marker
 			HOLD = 0.04,        -- lama klik ditahan
 			SETTLE = 0.1,       -- zona harus diam segini lama sebelum boleh klik
 			REARM_MAX = 4,      -- cadangan: boleh klik lagi setelah segini detik walau tidak ada sinyal ronde baru
+			AUTOCAL = true,     -- auto-kalibrasi LEAD: ukur di mana marker BERHENTI tiap lemparan, lalu geser LEAD (ubah ke false untuk mematikan)
+			CAL_GAIN = 0.6,     -- seberapa besar koreksi dipakai per lemparan (0..1)
+			cal = nil, calMsg = nil,
 			presses = 0, lastPress = 0, pressedAt = 0, armed = true, wasActive = false,
 			gui = nil, zone = nil, marker = nil, cands = {}, motion = {},
 			hist = {}, lastP = nil, lastThrowAt = nil, zoneSig = "", zoneChangedAt = 0,
@@ -12238,6 +12057,40 @@ do
 			end
 		end
 
+		-- [AUTO-KALIBRASI LEAD] setelah klik: pantau marker sampai BERHENTI, bandingkan dengan tengah hijau.
+		-- telat (lewat tengah) -> LEAD dinaikkan; terlalu cepat -> LEAD diturunkan. Dipanggil tiap frame (juga setelah fase lempar selesai).
+		local function calStep(now: number)
+			local cal: any = TK.cal
+			if not cal then return end
+			local marker: any, zone: any = TK.marker, TK.zone
+			if not (marker and marker.Parent and zone and zone.Parent) or now - cal.t > 1.5 then
+				TK.cal = nil
+				return
+			end
+			local mp: Vector2 = marker.AbsolutePosition + marker.AbsoluteSize / 2
+			local zp: Vector2 = zone.AbsolutePosition + zone.AbsoluteSize / 2
+			local bar: any = zone.Parent
+			local ext = math.max(zone.AbsoluteSize.X, zone.AbsoluteSize.Y) * 3
+			if bar and bar:IsA("GuiObject") then ext = math.max(bar.AbsoluteSize.X, bar.AbsoluteSize.Y) end
+			local cpos = cal.useX and mp.X or mp.Y
+			local ccen = cal.useX and zp.X or zp.Y
+			if math.abs(cpos - cal.pos) > ext * 0.35 then
+				TK.cal = nil -- marker melompat (ronde baru): batal
+			elseif math.abs(cpos - cal.pos) > 0.5 then
+				cal.pos, cal.cen, cal.lastMove = cpos, ccen, now
+			elseif now - cal.lastMove >= 0.06 and now - cal.t >= 0.05 then
+				TK.cal = nil
+				local errPx = (cal.pos - cal.cen) * cal.sign -- positif = berhenti SETELAH tengah (telat), negatif = sebelum tengah (cepat)
+				local errMs = errPx / math.max(cal.v, 1) * 1000
+				if math.abs(errMs) <= 120 and math.abs(errPx) <= ext * 0.3 then
+					local old = values.turkeyLead or 12
+					if TK.AUTOCAL then setLead(old + errMs * TK.CAL_GAIN) end
+					TK.calMsg = string.format("berhenti %+.0f px (%s) | LEAD %.1f -> %.1f ms", errPx, errPx > 0 and "telat" or "cepat", old, values.turkeyLead or old)
+					print("[AutoTurkey] " .. TK.calMsg)
+				end
+			end
+		end
+
 		-- ---------- logika (satu koneksi, ikut dibersihkan oleh unload lewat track) ----------
 		track(RunService.RenderStepped:Connect(function(dt: number)
 			if unloaded then return end
@@ -12247,6 +12100,7 @@ do
 				return
 			end
 
+			calStep(now)
 			local phase: any = player:GetAttribute("TurkeyPhase")
 			local throwAt: any = player:GetAttribute("TurkeyThrowAt")
 
@@ -12406,16 +12260,19 @@ do
 				if TK.pressErr then
 					errTxt = string.format("%+.1f px (%s)", TK.pressErr, TK.pressErr > 0 and "telat" or "cepat")
 				end
-				setMsg(string.format("%s | marker %.0f/%.0f | tekan: %d | selisih: %s | hasil: %s",
-					rt, cur, center, TK.presses, errTxt, wt))
+				setMsg(string.format("%s | marker %.0f/%.0f | tekan: %d | selisih: %s | hasil: %s | %s",
+					rt, cur, center, TK.presses, errTxt, wt, TK.calMsg or "auto-LEAD: menunggu lemparan"))
 			end
 
 			if not TK.armed then return end
 			if now - TK.zoneChangedAt < TK.SETTLE then return end
 			if throwAt and workspace:GetServerTimeNow() < throwAt then return end -- bar belum mulai bergerak
 
-			if tta >= math.min(-frame, lead - frame) and tta <= lead + frame * 0.5
-				and math.abs(cur - center) <= math.max(zsize, 30) + math.abs(vel) * lead then
+			-- [PRESISI] dulu klik dikirim di frame pertama yang masuk jendela (meleset sampai +-1/2 frame, mis. +-8 ms di 60 FPS).
+			-- Sekarang: begitu waktu klik ideal jatuh di dalam frame ini, tunggu SISANYA (< 1 frame) dengan os.clock lalu klik tepat waktu.
+			local untilFire = tta - lead -- detik sampai saat klik ideal (positif = masih di depan)
+			if untilFire >= -(lead + frame) and untilFire <= frame
+				and math.abs(cur - center) <= math.max(zsize, 30) + math.abs(vel) * (lead + frame) then
 				TK.armed = false
 				TK.pressedAt = now
 				TK.lastPress = now
@@ -12423,6 +12280,9 @@ do
 				TK.pressErr = (cur - center) * (vel >= 0 and 1 or -1)
 				TK.presses += 1
 				table.clear(hist)
+				TK.cal = { t = now, sign = vel >= 0 and 1 or -1, useX = useX, v = math.abs(vel), pos = cur, cen = center, lastMove = now }
+				local fireAt = math.min(now + untilFire, now + 0.034)
+				while os.clock() < fireAt do end
 				task.spawn(pressClick)
 			end
 		end))
@@ -14907,12 +14767,10 @@ end
 end
 
 -- =====================================================
--- DEBUG UNIVERSAL: tab Debug (Scan data game + Remote Logger) untuk SEMUA game selain The Forge
--- Salinan bagian Debug umum dari blok FORGE di bawah (di The Forge, blok FORGE yang mengisinya, jadi dilewati di sini).
--- Dibungkus fungsi sendiri supaya variabel lokalnya TIDAK menambah jatah 200 local chunk utama.
+-- DEBUG UNIVERSAL: tab Debug (Scan data game + Remote Logger) untuk SEMUA game
+-- Variabel lokalnya dibungkus fungsi sendiri supaya TIDAK menambah jatah 200 local chunk utama.
 -- =====================================================
 ;(function()
-if settings.forgeOk then return end   -- game The Forge: tab Debug diisi blok FORGE
 
 -- Adaptor: toggle di script ini memakai effects[key](on), bukan callback onChange
 local baseAddToggleCard = addToggleCard
@@ -15370,3001 +15228,6 @@ text(debugPage, {
 
 end)()
 
-
--- =====================================================
--- FORGE: MINING / AUTO MOB / AUTO REROLL RACE / DEBUG
--- Dipindahkan dari script The Forge. Membuat 2 tab: "Mining" (toggle auto di atas, setelan custom di bawah)
--- dan "Debug" (scan data game, Remote Logger, perekam efek batu).
--- Dibungkus fungsi sendiri supaya variabel lokalnya TIDAK menambah jatah 200 local chunk utama.
--- Data khusus (filter batu/mob/ore per map, mode gerak, posisi meriam per map, target race) disimpan
--- di file forge_<GameId>.json lewat settings.save / settings.flushers; slider ikut tersimpan di settings.json.
--- =====================================================
-;(function()
-if not settings.forgeOk then return end   -- bukan game The Forge: lewati seluruh blok fitur Forge
-local HttpService = game:GetService("HttpService")
-
--- Adaptor: toggle di script ini memakai effects[key](on), bukan callback onChange
-local baseAddToggleCard = addToggleCard
-local function addToggleCard(page: Instance, order: number, title: string, desc: string, key: string, onChange: ((boolean) -> ())?)
-	state[key] = state[key] or false
-	effects[key] = onChange or function() end
-	return baseAddToggleCard(page, order, title, desc, key)
-end
-
--- Penyimpanan data Forge
-local FORGE_FILE = "forge_" .. tostring(game.GameId) .. ".json"
-local SAVED: { [string]: any } = (settings.load and settings.load(FORGE_FILE)) or {}
-local saveReady = false
-local saveExtra: () -> { [string]: any } = function() return {} end
-local forgeSaveToken = 0
-local function writeForge()
-	local ok, enc = pcall(function() return HttpService:JSONEncode(saveExtra()) end)
-	if ok and type(enc) == "string" then pcall(settings.save, FORGE_FILE, enc) end
-end
-local function saveSoon()
-	if not saveReady then return end
-	forgeSaveToken += 1
-	local id = forgeSaveToken
-	task.delay(0.8, function()
-		if id ~= forgeSaveToken or unloaded then return end
-		writeForge()
-	end)
-end
-settings.flushers.forge = function()
-	if saveReady then writeForge() end
-end
-
--- Kartu input teks + tombol aksi (contoh: "TP to Player")
-local function addInputCard(page: Instance, order: number, title: string, placeholder: string, btnText: string, onSubmit: (string) -> ())
-	local card = makeCard(page, 76, order)
-	text(card, {
-		Text = title,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		Position = UDim2.fromOffset(14, 10),
-		Size = UDim2.new(1, -84, 0, 18),
-	})
-
-	local input = new("TextBox", {
-		Position = UDim2.fromOffset(14, 34),
-		Size = UDim2.new(1, -114, 0, 30),
-		BackgroundColor3 = T.bg,
-		Text = "",
-		PlaceholderText = placeholder,
-		PlaceholderColor3 = T.sub,
-		TextColor3 = T.text,
-		Font = Enum.Font.GothamMedium,
-		TextSize = 12,
-		ClearTextOnFocus = false,
-		BorderSizePixel = 0,
-	}, card)
-	round(input, 8)
-	stroke(input, T.stroke, 1, 0.3)
-
-	local btn = new("TextButton", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -14, 0, 49),
-		Size = UDim2.fromOffset(80, 30),
-		BackgroundColor3 = T.accent2,
-		Text = btnText,
-		TextColor3 = WHITE,
-		Font = Enum.Font.GothamBold,
-		TextSize = 13,
-		AutoButtonColor = false,
-	}, card)
-	round(btn, 8)
-	hover(btn, T.accent2)
-
-	btn.MouseButton1Click:Connect(function()
-		local q = string.match(input.Text, "^%s*(.-)%s*$") or ""
-		onSubmit(q)
-	end)
-
-	return input
-end
-
--- =====================================================
--- DROPDOWN MENGAMBANG
--- Daftar pilihan muncul sebagai popup di atas konten (tidak memanjangkan kartu),
--- ditutup lewat klik di luar popup, pilih item, ganti tab, atau saat panel disembunyikan.
--- =====================================================
-local addDropdownCard: any
-do
-	local DD_ROW, DD_MAXROWS = 28, 6
-	local DD_CARD_H = 72
-
-	-- penangkap klik di belakang popup: klik di luar popup = tutup
-	local ddCatcher = new("TextButton", {
-		Name = "DropdownCatcher",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Text = "",
-		AutoButtonColor = false,
-		Visible = false,
-		ZIndex = 40,
-	}, main)
-
-	local ddOpen: any = nil
-	local function closeDropdown()
-		local d = ddOpen
-		if d then d.close() end
-	end
-
-	-- Kunci scroll halaman selama dropdown terbuka (sama seperti dropdown Grup/Rarity di menu ESP):
-	-- roda mouse hanya menggulir daftar popup, halaman di belakangnya tidak ikut bergeser.
-	local ddLocked: { [any]: boolean } = {}
-	local function ddLockPages(lock: boolean, extra: any?)
-		if lock then
-			local function add(sf: any)
-				if sf and sf:IsA("ScrollingFrame") and ddLocked[sf] == nil then
-					ddLocked[sf] = sf.ScrollingEnabled
-					sf.ScrollingEnabled = false
-				end
-			end
-			for _, pg in pairs(pages) do add(pg) end
-			add(extra)
-		else
-			for sf, was in pairs(ddLocked) do
-				if sf.Parent then sf.ScrollingEnabled = was end
-			end
-			table.clear(ddLocked)
-		end
-	end
-	ddCatcher.MouseButton1Click:Connect(closeDropdown)
-	track(main:GetPropertyChangedSignal("Visible"):Connect(function()
-		if not main.Visible then closeDropdown() end
-	end))
-
-	-- Satu dropdown (judul + tombol pilihan) di dalam `slot`.
-	-- spec = {
-	--   title, options = { {id=..., label=...}, ... },
-	--   Mode satu pilihan : defaultId, onSelect(id, label)
-	--   Mode multi-pilih  : multi = true, allId (id opsi "Semua"), selected = { [id] = true },
-	--                       onChange({ [id] = label })  -- tabel kosong = semua
-	-- }
-	-- Return: { Set = (id), SetOptions = (options, defaultId | selectedSet) }
-	local function createDropdown(slot: Instance, spec: any): any
-		local multi: boolean = spec.multi == true
-		local allId: string = spec.allId or "__all"
-
-		local titleLabel = text(slot, {
-			Text = spec.title,
-			Font = Enum.Font.GothamBold,
-			TextSize = 10,
-			TextScaled = true,
-			Position = UDim2.fromOffset(2, 10),
-			Size = UDim2.new(1, -4, 0, 16),
-		})
-		new("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8 }, titleLabel)
-
-		local sel = new("TextButton", {
-			Position = UDim2.fromOffset(0, 32),
-			Size = UDim2.new(1, 0, 0, 30),
-			BackgroundColor3 = T.bg,
-			Text = "",
-			AutoButtonColor = false,
-		}, slot)
-		round(sel, 8)
-		stroke(sel, T.stroke, 1, 0.3)
-		hover(sel, T.bg)
-
-		local selLabel = text(sel, {
-			Font = Enum.Font.GothamMedium,
-			TextSize = 11,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Position = UDim2.fromOffset(10, 0),
-			Size = UDim2.new(1, -30, 1, 0),
-		})
-		local arrow = text(sel, {
-			Text = "v",
-			Font = Enum.Font.GothamBold,
-			TextSize = 11,
-			TextColor3 = T.sub,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -4, 0, 0),
-			Size = UDim2.fromOffset(20, 30),
-		})
-
-		-- popup: anak `main` supaya tidak terpotong kartu/halaman, selalu di atas konten
-		local pop = new("Frame", {
-			Visible = false,
-			BackgroundColor3 = T.card,
-			BorderSizePixel = 0,
-			Active = true,
-			ClipsDescendants = true,
-			ZIndex = 50,
-		}, main)
-		round(pop, 8)
-		stroke(pop, T.stroke, 1, 0.1)
-		-- roda mouse di atas popup hanya menggulir daftar popup; di luar popup halaman tetap bisa di-scroll
-		pop.MouseEnter:Connect(function() ddLockPages(true) end)
-		pop.MouseLeave:Connect(function() ddLockPages(false) end)
-
-		local list = new("ScrollingFrame", {
-			Position = UDim2.fromOffset(4, 4),
-			Size = UDim2.new(1, -8, 1, -8),
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			ScrollBarThickness = 3,
-			ScrollBarImageColor3 = T.stroke,
-			CanvasSize = UDim2.new(),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollingDirection = Enum.ScrollingDirection.Y,
-		}, pop)
-		new("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, list)
-
-		local handle: any = {}
-		local current = spec.defaultId
-		local selected: { [string]: boolean } = {}   -- hanya dipakai mode multi
-		if multi then
-			for id in pairs(spec.selected or {}) do
-				if id ~= allId then selected[id] = true end
-			end
-		end
-		local opened = false
-		local popH = DD_ROW + 8
-		local rows: { [string]: any } = {}
-		local boxes: { [string]: any } = {}
-		local boxStrokes: { [string]: any } = {}
-		local order: { string } = {}
-
-		local function isActive(id: string): boolean
-			if multi then
-				if id == allId then return next(selected) == nil end
-				return selected[id] == true
-			end
-			return id == current
-		end
-
-		local function refresh()
-			local found = false
-			for id, r in pairs(rows) do
-				local active = isActive(id)
-				r.BackgroundColor3 = T.cardSel
-				r.BackgroundTransparency = active and 0 or 1
-				r.TextColor3 = active and WHITE or T.sub
-				if boxes[id] then
-					boxes[id].BackgroundTransparency = active and 0 or 1
-					boxStrokes[id].Color = active and T.accent or T.stroke
-				end
-				if not multi and active then
-					selLabel.Text = r.Text
-					found = true
-				end
-			end
-			if multi then
-				local names: { string } = {}
-				for _, id in ipairs(order) do
-					if selected[id] and rows[id] then
-						table.insert(names, (rows[id].Text:gsub("%s+%(%d+%)$", "")))
-					end
-				end
-				if #names == 0 then
-					selLabel.Text = rows[allId] and rows[allId].Text or "-"
-				else
-					selLabel.Text = table.concat(names, ", ")
-				end
-			elseif not found then
-				selLabel.Text = "-"
-			end
-		end
-
-		local function fireMulti()
-			local map: { [string]: string } = {}
-			for id in pairs(selected) do
-				map[id] = rows[id] and rows[id].Text or id
-			end
-			spec.onChange(map)
-		end
-
-		-- posisikan popup tepat di bawah tombol (naik ke atas jika tidak muat)
-		local function place()
-			local mp, sp, ss = main.AbsolutePosition, sel.AbsolutePosition, sel.AbsoluteSize
-			local mainH = main.AbsoluteSize.Y
-			local x = sp.X - mp.X
-			local y = sp.Y - mp.Y + ss.Y + 4
-			if y + popH > mainH - 6 then
-				local up = sp.Y - mp.Y - 4 - popH
-				y = (up >= 6) and up or math.max(6, mainH - 6 - popH)
-			end
-			pop.Position = UDim2.fromOffset(x, y)
-			pop.Size = UDim2.fromOffset(ss.X, popH)
-		end
-
-		local scrollConn: any = nil
-		local function close()
-			opened = false
-			arrow.Text = "v"
-			pop.Visible = false
-			if scrollConn then scrollConn:Disconnect(); scrollConn = nil end
-			if ddOpen == handle then
-				ddOpen = nil
-				ddCatcher.Visible = false
-				ddLockPages(false)
-			end
-		end
-		handle.close = close
-
-		local function open()
-			closeDropdown()
-			opened = true
-			arrow.Text = "^"
-			place()
-			pop.Visible = true
-			ddOpen = handle
-			ddCatcher.Visible = true
-			-- popup mengikuti tombol saat halaman di-scroll (seperti dropdown Rarity di menu ESP);
-			-- ditutup kalau tombolnya sudah keluar dari area terlihat halaman
-			local parentPage: any = sel:FindFirstAncestorWhichIsA("ScrollingFrame")
-			if parentPage then
-				scrollConn = parentPage:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-					if not opened then return end
-					local pp, ps = parentPage.AbsolutePosition, parentPage.AbsoluteSize
-					local sp, ss = sel.AbsolutePosition, sel.AbsoluteSize
-					if sp.Y < pp.Y or sp.Y + ss.Y > pp.Y + ps.Y then
-						close()
-					else
-						place()
-					end
-				end)
-			end
-			-- gulung ke pilihan yang aktif (untuk daftar panjang)
-			task.defer(function()
-				if not opened then return end
-				for i, id in ipairs(order) do
-					if isActive(id) then
-						list.CanvasPosition = Vector2.new(0, math.max(0, (i - 2) * DD_ROW))
-						break
-					end
-				end
-			end)
-		end
-
-		local function build(opts: { { id: string, label: string } })
-			for _, c in ipairs(list:GetChildren()) do
-				if c:IsA("TextButton") then c:Destroy() end
-			end
-			table.clear(rows)
-			table.clear(boxes)
-			table.clear(boxStrokes)
-			table.clear(order)
-			popH = math.max(1, math.min(#opts, DD_MAXROWS)) * DD_ROW + 8
-			for i, o in ipairs(opts) do
-				local r = new("TextButton", {
-					LayoutOrder = i,
-					Size = UDim2.new(1, -4, 0, DD_ROW),
-					BackgroundColor3 = T.cardSel,
-					BackgroundTransparency = 1,
-					Text = o.label,
-					TextColor3 = T.sub,
-					Font = Enum.Font.GothamMedium,
-					TextSize = 11,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-					AutoButtonColor = false,
-				}, list)
-				round(r, 6)
-				new("UIPadding", {
-					PaddingLeft = UDim.new(0, 8),
-					PaddingRight = UDim.new(0, multi and 26 or 8),
-				}, r)
-				rows[o.id] = r
-				order[i] = o.id
-				if multi then
-					-- kotak centang di kanan baris
-					local box = new("Frame", {
-						AnchorPoint = Vector2.new(1, 0.5),
-						Position = UDim2.new(1, 18, 0.5, 0),
-						Size = UDim2.fromOffset(12, 12),
-						BackgroundColor3 = T.accent,
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-					}, r)
-					round(box, 3)
-					boxes[o.id] = box
-					boxStrokes[o.id] = stroke(box, T.stroke, 1, 0)
-				end
-				r.MouseEnter:Connect(function()
-					r.BackgroundColor3 = isActive(o.id) and T.cardSel or T.card2
-					r.BackgroundTransparency = 0
-				end)
-				r.MouseLeave:Connect(function()
-					r.BackgroundColor3 = T.cardSel
-					r.BackgroundTransparency = isActive(o.id) and 0 or 1
-				end)
-				r.MouseButton1Click:Connect(function()
-					if multi then
-						-- toggle; "Semua" = kosongkan pilihan; popup tetap terbuka untuk memilih lagi
-						if o.id == allId then
-							table.clear(selected)
-						else
-							if selected[o.id] then selected[o.id] = nil else selected[o.id] = true end
-						end
-						refresh()
-						fireMulti()
-					else
-						current = o.id
-						refresh()
-						close()
-						spec.onSelect(o.id, o.label)
-					end
-				end)
-			end
-			if opened then place() end
-		end
-
-		sel.MouseButton1Click:Connect(function()
-			if opened then close() else open() end
-		end)
-		build(spec.options)
-		refresh()
-		if multi then
-			fireMulti()
-		else
-			spec.onSelect(current, rows[current] and rows[current].Text or "")
-		end
-
-		return {
-			Slot = slot,
-			Set = function(id: string)
-				if not multi and rows[id] then
-					current = id
-					refresh()
-					spec.onSelect(id, rows[id].Text)
-				end
-			end,
-			SetOptions = function(opts: { { id: string, label: string } }, keep: any)
-				if multi then
-					local k: { [string]: boolean } = {}   -- salin dulu (keep bisa tabel yang sama dengan milik pemanggil)
-					for id in pairs(keep or {}) do
-						if id ~= allId then k[id] = true end
-					end
-					build(opts)
-					table.clear(selected)
-					for id in pairs(k) do
-						if rows[id] then selected[id] = true end
-					end
-					refresh()
-					fireMulti()
-				else
-					build(opts)
-					current = keep
-					refresh()
-					spec.onSelect(current, rows[current] and rows[current].Text or "")
-				end
-			end,
-		}
-	end
-
-	-- Kartu dropdown. Hanya `a`: satu dropdown lebar penuh (return 1 dropdown).
-	-- Dengan `b`: DUA dropdown berdampingan dalam satu kotak (return kiri, kanan).
-	-- a / b = spec seperti pada createDropdown.
-	addDropdownCard = function(page: Instance, order: number, a: any, b: any?): (any, any)
-		local card = makeCard(page, DD_CARD_H, order)
-		if b then
-			local slotL = new("Frame", {
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(14, 0),
-				Size = UDim2.new(0.5, -21, 1, 0),
-			}, card)
-			local slotR = new("Frame", {
-				BackgroundTransparency = 1,
-				Position = UDim2.new(0.5, 7, 0, 0),
-				Size = UDim2.new(0.5, -21, 1, 0),
-			}, card)
-			local l = createDropdown(slotL, a)
-			local r = createDropdown(slotR, b)
-			return l, r
-		end
-		local slot = new("Frame", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(14, 0),
-			Size = UDim2.new(1, -28, 1, 0),
-		}, card)
-		return createDropdown(slot, a), nil
-	end
-end
-
--- =====================================================
--- TAB DEBUG / SCAN  (tempel ke template Urbee)
--- =====================================================
--- Hasil scan: disalin ke clipboard (setclipboard). Kalau executor tidak mendukung,
--- otomatis disimpan ke file (writefile) di folder workspace executor, dan selalu dicetak di console (F9).
-
-local debugPage = pages["Debug"]
-
--- ---------- Helper output ----------
-local function exportText(label: string, lines: { string })
-	local MAX_LINES = 400
-	local shown = {}
-	for i = 1, math.min(#lines, MAX_LINES) do
-		shown[i] = lines[i]
-	end
-	if #lines > MAX_LINES then
-		table.insert(shown, ("... (%d baris lagi dipotong)"):format(#lines - MAX_LINES))
-	end
-
-	local body = "=== " .. label .. " ===\n" .. table.concat(shown, "\n")
-	print(body)
-
-	local copied = false
-	if setclipboard then
-		copied = pcall(setclipboard, body)
-	end
-
-	if copied then
-		toast(("Disalin: %d baris"):format(#lines))
-		return
-	end
-
-	if writefile then
-		local fname = "scan_" .. label:gsub("[^%w]", "_") .. ".txt"
-		if pcall(writefile, fname, body) then
-			toast("Disimpan: " .. fname)
-			return
-		end
-	end
-
-	toast("Hasil dicetak di console (F9)")
-end
-
--- Ringkas daftar instance: nama [Class] xJumlah
-local function summarize(list: { Instance }): { string }
-	local counts: { [string]: number } = {}
-	local order: { string } = {}
-	for _, inst in ipairs(list) do
-		local key = inst.Name .. " [" .. inst.ClassName .. "]"
-		if not counts[key] then
-			counts[key] = 0
-			table.insert(order, key)
-		end
-		counts[key] += 1
-	end
-	table.sort(order)
-	local out = {}
-	for _, k in ipairs(order) do
-		table.insert(out, counts[k] > 1 and (k .. "  x" .. counts[k]) or k)
-	end
-	return out
-end
-
--- "Workspace.Rocks.Zone1" -> Instance (nama yang mengandung titik tidak didukung)
-local function resolvePath(path: string): Instance?
-	path = path:gsub("^%s+", ""):gsub("%s+$", "")
-	local cur: Instance = game
-	local first = true
-	for seg in string.gmatch(path, "[^%.]+") do
-		if not (first and seg:lower() == "game") then
-			local nxt = cur:FindFirstChild(seg)
-			if not nxt then return nil end
-			cur = nxt
-		end
-		first = false
-	end
-	return cur
-end
-
--- ---------- Fungsi scan ----------
-local function scanRemotes()
-	local out = {}
-	local roots: { Instance } = { game:GetService("ReplicatedStorage"), workspace }
-	for _, root in ipairs(roots) do
-		for _, d in ipairs(root:GetDescendants()) do
-			if d:IsA("RemoteEvent") or d:IsA("RemoteFunction") or d:IsA("UnreliableRemoteEvent") then
-				table.insert(out, d.ClassName .. " | " .. d:GetFullName())
-			end
-		end
-	end
-	table.sort(out)
-	if #out == 0 then
-		toast("Remote tidak ditemukan")
-		return
-	end
-	exportText("Remotes", out)
-end
-
-local function scanWorkspaceTop()
-	local out = {}
-	for _, c in ipairs(workspace:GetChildren()) do
-		if c.ClassName ~= "Terrain" and c.ClassName ~= "Camera" then
-			table.insert(out, ("%s [%s]  (%d child)"):format(c.Name, c.ClassName, #c:GetChildren()))
-		end
-	end
-	table.sort(out)
-	exportText("Workspace_TopLevel", out)
-end
-
-local function scanFolder(path: string)
-	if path == "" then
-		toast("Isi path dulu, contoh: Workspace.Rocks")
-		return
-	end
-	local target = resolvePath(path)
-	if not target then
-		toast("Path tidak ditemukan")
-		return
-	end
-	local out = summarize(target:GetChildren())
-	table.insert(out, 1, ("Path: %s  (%d child, %d descendant)"):format(
-		target:GetFullName(), #target:GetChildren(), #target:GetDescendants()))
-	exportText("Folder_" .. target.Name, out)
-end
-
-local function scanNearby(radiusText: string)
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if not hrp then
-		toast("Karakter belum siap")
-		return
-	end
-	local radius = tonumber(radiusText) or 60
-
-	local params = OverlapParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { char }
-
-	local parts = workspace:GetPartBoundsInRadius((hrp :: any).Position, radius, params)
-	local groups: { [string]: { n: number, d: number } } = {}
-	local order: { string } = {}
-
-	for _, p in ipairs(parts) do
-		if p.ClassName ~= "Terrain" then
-			local holder: Instance = p.Parent or p
-			local key = holder:GetFullName() .. " [" .. holder.ClassName .. "]"
-			local dist = (p.Position - (hrp :: any).Position).Magnitude
-			local g = groups[key]
-			if not g then
-				g = { n = 0, d = dist }
-				groups[key] = g
-				table.insert(order, key)
-			end
-			g.n += 1
-			if dist < g.d then g.d = dist end
-		end
-	end
-
-	table.sort(order, function(a, b)
-		return groups[a].d < groups[b].d
-	end)
-
-	local out = {}
-	for _, k in ipairs(order) do
-		local g = groups[k]
-		table.insert(out, ("%s  | %d part | terdekat %.1f stud"):format(k, g.n, g.d))
-	end
-	if #out == 0 then
-		toast("Tidak ada objek di radius " .. radius)
-		return
-	end
-	exportText("Nearby_r" .. radius, out)
-end
-
-local function scanInventory()
-	local list: { Instance } = {}
-	local bp = player:FindFirstChildOfClass("Backpack")
-	if bp then
-		for _, t in ipairs(bp:GetChildren()) do table.insert(list, t) end
-	end
-	if player.Character then
-		for _, t in ipairs(player.Character:GetChildren()) do
-			if t:IsA("Tool") then table.insert(list, t) end
-		end
-	end
-	local out = summarize(list)
-
-	-- atribut & leaderstats (sering dipakai game untuk uang/level/stat)
-	local ls = player:FindFirstChild("leaderstats")
-	if ls then
-		table.insert(out, "--- leaderstats ---")
-		for _, v in ipairs(ls:GetChildren()) do
-			table.insert(out, v.Name .. " = " .. tostring((v :: any).Value))
-		end
-	end
-	local attrs = player:GetAttributes()
-	if next(attrs) then
-		table.insert(out, "--- attributes pemain ---")
-		for k, v in pairs(attrs) do
-			table.insert(out, k .. " = " .. tostring(v))
-		end
-	end
-	exportText("Inventory", out)
-end
-
--- ---------- Remote Logger (rekam FireServer / InvokeServer) ----------
-local spyLog: { string } = {}
-local spyOn = false
-local spyHooked = false
-local spyT0 = os.clock()
-local MAX_SPY = 300
--- remote berisik yang tidak perlu direkam (potongan nama path)
-local SPY_NOISE = { "Replica", "PerfReport", "ListenerService", "EffectService", "UpdateExpBar", "GetRemainingTime", "CheckCraftCompletions" }
-
-local function ser(v: any, depth: number): string
-	local t = typeof(v)
-	if t == "string" then
-		return '"' .. v .. '"'
-	elseif t == "Instance" then
-		return "<" .. v.ClassName .. " " .. v:GetFullName() .. ">"
-	elseif t == "table" then
-		if depth >= 2 then return "{...}" end
-		local parts = {}
-		local n = 0
-		for k, val in pairs(v) do
-			n += 1
-			if n > 8 then
-				table.insert(parts, "...")
-				break
-			end
-			table.insert(parts, "[" .. ser(k, depth + 1) .. "]=" .. ser(val, depth + 1))
-		end
-		return "{" .. table.concat(parts, ", ") .. "}"
-	end
-	return tostring(v)
-end
-
-local spyLastKey, spyLastT = "", 0
-local function logCall(method: string, remote: Instance, args: any)
-	local ok, line = pcall(function()
-		local path = remote:GetFullName()
-		path = path:gsub("ReplicatedStorage%.Shared%.Packages%.Knit%.Services%.", "")
-		for _, noise in ipairs(SPY_NOISE) do
-			if path:find(noise, 1, true) then return nil end
-		end
-		local parts = {}
-		for i = 1, args.n do
-			table.insert(parts, ser(args[i], 0))
-		end
-		local call = ("%s(%s)"):format(path, table.concat(parts, ", "))
-		-- panggilan sama yang tertangkap dua jalur hook (namecall + langsung) dalam 0.03 detik dicatat sekali
-		local now = os.clock()
-		if call == spyLastKey and now - spyLastT < 0.03 then return nil end
-		spyLastKey, spyLastT = call, now
-		return ("[%.1fs] %s %s"):format(now - spyT0, method, call)
-	end)
-	if ok and line then
-		table.insert(spyLog, line)
-		if #spyLog > MAX_SPY then table.remove(spyLog, 1) end
-	end
-end
-
--- Dua jalur hook, supaya semua cara pemanggilan remote tertangkap:
---   1) __namecall            -> remote:FireServer(...) / remote:InvokeServer(...)
---   2) fungsi langsung       -> remote.FireServer(remote, ...) / pcall(remote.InvokeServer, remote, ...)
---      (jalur ini TIDAK lewat __namecall; script lain sering memakainya, termasuk Auto Mine di script ini)
-local function installSpy(): boolean
-	if spyHooked then return true end
-	local wrap = newcclosure or function(f) return f end
-	local hooked = false
-
-	if hookmetamethod and getnamecallmethod then
-		local old
-		old = hookmetamethod(game, "__namecall", wrap(function(self, ...)
-			if spyOn and state.spy then
-				local method = getnamecallmethod()
-				if (method == "FireServer" or method == "InvokeServer") and typeof(self) == "Instance" then
-					local args = table.pack(...)
-					local remote = self
-					task.spawn(logCall, method, remote, args)
-				end
-			end
-			return old(self, ...)
-		end))
-		hooked = true
-	end
-
-	if hookfunction then
-		local function hookDirect(className: string, method: string)
-			local ok = pcall(function()
-				local inst: any = Instance.new(className)
-				local fn = inst[method]
-				inst:Destroy()
-				local old
-				old = hookfunction(fn, wrap(function(self, ...)
-					if spyOn and state.spy and typeof(self) == "Instance" then
-						task.spawn(logCall, method, self, table.pack(...))
-					end
-					return old(self, ...)
-				end))
-			end)
-			if ok then hooked = true end
-		end
-		hookDirect("RemoteEvent", "FireServer")
-		hookDirect("RemoteFunction", "InvokeServer")
-		hookDirect("UnreliableRemoteEvent", "FireServer")
-	end
-
-	if not hooked then return false end
-	spyHooked = true
-	return true
-end
-
--- Catat juga tool yang di-equip / di-unequip karakter selama merekam (mis. pedang yang dipakai script lain)
-local spyToolConns: { RBXScriptConnection } = {}
-local function spyWatchTools(on: boolean)
-	for _, c in ipairs(spyToolConns) do c:Disconnect() end
-	table.clear(spyToolConns)
-	local char = player.Character
-	if not on or not char then return end
-	local function add(kind: string, inst: Instance)
-		if spyOn and state.spy and inst:IsA("Tool") then
-			table.insert(spyLog, ("[%.1fs] %s Tool \"%s\""):format(os.clock() - spyT0, kind, inst.Name))
-			if #spyLog > MAX_SPY then table.remove(spyLog, 1) end
-		end
-	end
-	table.insert(spyToolConns, char.ChildAdded:Connect(function(i) add("EQUIP", i) end))
-	table.insert(spyToolConns, char.ChildRemoved:Connect(function(i) add("UNEQUIP", i) end))
-	for _, t in ipairs(char:GetChildren()) do
-		if t:IsA("Tool") then add("HOLDING", t) end
-	end
-end
-
--- ---------- UI tab Debug ----------
-sectionLabel(debugPage, 0, "Scan data game")
-
-local scanNearInput = addInputCard(debugPage, 1, "Scan sekitar karakter", "Radius (default 60)", "Scan", function(q)
-	scanNearby(q)
-end)
-
-addInputCard(debugPage, 2, "Scan isi folder", "Contoh: Workspace.Rocks", "Scan", function(q)
-	scanFolder(q)
-end)
-
-local btnWs = makeButton(debugPage, 3, "Scan Workspace (level atas)", T.accent2, 40)
-hover(btnWs, T.accent2)
-btnWs.MouseButton1Click:Connect(scanWorkspaceTop)
-
-local btnRem = makeButton(debugPage, 4, "Scan Remote (RemoteEvent/Function)", T.accent, 40)
-hover(btnRem, T.accent)
-btnRem.MouseButton1Click:Connect(scanRemotes)
-
-local btnInv = makeButton(debugPage, 5, "Scan Inventory & Stat", T.accent2, 40)
-hover(btnInv, T.accent2)
-btnInv.MouseButton1Click:Connect(scanInventory)
-
-addToggleCard(debugPage, 6, "Remote Logger", "ON, lakukan aksi di game, lalu OFF dan salin log.", "spy", function(on)
-	if on then
-		if not installSpy() then
-			toast("Executor tidak mendukung hook. Pakai SimpleSpy.")
-			spyOn = false
-			state.spy = false
-			if switches.spy then switches.spy.Set(false) end
-			refreshActive()
-			return
-		end
-		spyT0 = os.clock()
-		spyOn = true
-		spyWatchTools(true)
-		toast("Merekam remote...")
-	else
-		spyOn = false
-		spyWatchTools(false)
-	end
-end)
-
-local btnSpy = makeButton(debugPage, 7, "Salin & Kosongkan Log Remote", T.accent, 40)
-hover(btnSpy, T.accent)
-btnSpy.MouseButton1Click:Connect(function()
-	if #spyLog == 0 then
-		toast("Log kosong")
-		return
-	end
-	exportText("RemoteLog", spyLog)
-	table.clear(spyLog)
-end)
-
-text(debugPage, {
-	LayoutOrder = 8,
-	Text = "Hasil otomatis disalin ke clipboard. Tempel ke chat untuk dibaca. Detail argumen remote: pakai SimpleSpy.",
-	TextSize = 11,
-	TextColor3 = T.sub,
-	TextWrapped = true,
-	TextYAlignment = Enum.TextYAlignment.Top,
-	Size = UDim2.new(1, 0, 0, 40),
-})
--- =====================================================
-
--- Catatan: seluruh fitur Auto Mine dibungkus do ... end supaya tidak melewati batas 200 variabel lokal Luau.
--- Hanya dua nama yang dipakai di luar blok ini, jadi dideklarasikan di sini.
-local mineToken = 0
-local findNearestRock: (Vector3, boolean?) -> Model?
-do
--- =====================================================
--- AUTO MINE (tab Main)
--- Pola dari log: client memanggil ToolService.RF.ToolActivated("Pickaxe", nil)
--- tiap ~0.1 detik. Script meniru ritme yang sama. Target dipilih server dari posisi & arah karakter.
--- Deteksi batu hancur: (1) semua part transparan, (2) atribut/value Health <= 0,
--- (3) tidak ada perubahan apa pun pada batu selama stallTime detik.
--- =====================================================
-local MINE = {
-	rockRadius = math.huge, -- jarak cari batu (stud); math.huge = tanpa batas
-	reach = 7,            -- jarak ke batu sebelum mulai memukul (stud)
-	swingDelay = function(): number   -- jeda antar pukulan dari slider Kecepatan Pukul (bawaan 10/detik = 0.1 dtk, sama dengan client asli)
-		return 1 / math.clamp(values.hitRate or 10, 1, 40)
-	end,
-	stallTime = 5,        -- detik tanpa perubahan pada batu -> anggap selesai, pindah
-	targetTimeout = 40,   -- batas keras detik pada satu batu
-	respawnDelay = 3,   -- detik menunggu setelah karakter hidup lagi (respawn) sebelum lanjut TP ke target / meriam
-	blacklistTime = 45,   -- detik batu dilewati setelah selesai/macet
-	scanRadius = math.huge, -- radius scan jenis batu (stud); math.huge = seluruh batu yang termuat
-	mismatchBlacklist = 600, -- detik gundukan dilewati setelah ore di dalamnya tidak sesuai pilihan
-	arriveTol = 3,        -- toleransi jarak (stud) dianggap sudah sampai di posisi
-}
-
--- Jenis batu (gundukan) yang diincar: kunci (huruf kecil) -> nama asli. Kosong = semua jenis.
-local mineFilters: { [string]: string } = {}
-if type(SAVED.mineFilters) == "table" then
-	for k, n in pairs(SAVED.mineFilters) do
-		if type(k) == "string" and type(n) == "string" then mineFilters[k] = n end
-	end
-elseif type(SAVED.mineFilter) == "string" and SAVED.mineFilter ~= "" then   -- format simpan lama (satu pilihan)
-	mineFilters[SAVED.mineFilter] = (type(SAVED.mineFilterName) == "string" and SAVED.mineFilterName ~= "") and SAVED.mineFilterName or SAVED.mineFilter
-end
-
--- Jenis mob yang diincar Auto Mob: kunci (huruf kecil) -> nama asli. Kosong = semua mob.
-local mobFilters: { [string]: string } = {}
-if type(SAVED.mobFilters) == "table" then
-	for k, n in pairs(SAVED.mobFilters) do
-		if type(k) == "string" and type(n) == "string" then mobFilters[k] = n end
-	end
-end
-
-local function rockWanted(name: string): boolean
-	return next(mineFilters) == nil or mineFilters[name:lower()] ~= nil
-end
-
--- Filter ore: isi gundukan (model "Ore" dengan atribut Ore = nama ore) muncul setelah gundukan dipukul.
--- Daftar ore dibuat per pulau (nomor dari nama folder, mis. Island1CaveStart = pulau 1):
--- daftar bawaan dari wiki (ORE_DB) + ore yang terbaca langsung dari game (dipelajari & disimpan).
-local ORE_DB: { [string]: { string } } = {
-	["1"] = { "Stone", "Sand Stone", "Copper", "Iron", "Tin", "Silver", "Gold", "Mushroomite", "Platinum", "Bananite", "Cardboardite", "Aite", "Poopite" },   -- Stonewake's Cross
-	["2"] = { "Cobalt", "Titanium", "Lapis Lazuli", "Volcanic Rock", "Quartz", "Amethyst", "Topaz", "Diamond", "Sapphire", "Boneite", "Slimite", "Dark Boneite", "Cuprite", "Obsidian", "Emerald", "Ruby", "Rivalite", "Uranium", "Mythril", "Eye Ore", "Fireite", "Magmaite", "Lightite", "Demonite", "Darkryte" },   -- Forgotten Kingdom
-	["3"] = { "Tungsten", "Sulfur", "Pumice", "Graphite", "Aetherit", "Scheelite", "Larimar", "Neurotite", "Frost Fossil", "Tide Carve", "Velchire", "Sanctis", "Snowite", "Iceite", "Prismatic Heart", "Gargantuan", "Heavenite", "Heart Of The Island", "Stolen Heart", "Suryafal", "Evil Eye", "Duranite", "Etherealite", "Golem Heart", "Gulabite", "Voidstar", "Mosasaursit", "Galestor", "Moon Stone", "Cryptex", "Aqujade", "Malachite", "Moltenfrost", "Frogite", "Voidfractal", "Yeti Heart", "Crimsonite", "Lgarite", "Mistvein", "Coinite", "Grass" },   -- Frostspire Expanse (termasuk The Peak & Raven Cave)
-	["4"] = { "Frost Star", "Kitsunite", "Bizzarite", "Galaxite", "Tetrinite", "Frost Core", "Echotite", "Vooite", "Vanegos", "Zephyte", "Marblite", "Supermassive Black Hole", "Aether Lotus", "Kyubite", "Fierce Jade", "Ceyite", "Sentira", "Ryuseki", "Wolfarite", "Heavenly Orb", "Kokorite", "Takiseki", "Oni Mask", "Meteorite", "Sakurite", "Roosite", "Dorabell", "Kyomutite", "Takenokoishi", "Yin-Yang", "Sun Stone", "Ancienite", "Azuryxite", "Yin", "Yang", "Viridite", "Singularity", "Seedheart", "Zenstone", "Sealed Curse", "Heat Steel", "Anti Matter", "Lucky Cat", "Blue Gem Quill", "Fruite", "Sakuranite", "Onyx", "Onite", "Aurelia-no-Ki", "Duquack", "Matter", "Magit", "Cyanite Jade", "Shikanite", "Tiger's Eye", "Wraith", "Rock Seed", "Melonite", "Earthite", "Water Stone", "Root Spire", "Bamboo", "Starite", "Star Dust", "Fichilliumorite" },   -- Crimson Sakura Isles (termasuk Tower of Hell, Void Cave, Jade Spirit Cave, Aurelia Hall, Holy Tree, Bamboo Forest)
-}
-
-local function oreKey(n: string): string   -- huruf kecil, tanpa spasi (agar "Sand Stone" = "Sandstone")
-	return (n:lower():gsub("%s+", ""))
-end
-
--- Ore yang diincar: kunci (oreKey) -> nama asli. Kosong = semua ore.
--- Pilihan ini hanya untuk pulau yang sedang aktif; pilihan pulau lain disimpan di MINE.oreByIsland[pulau]
--- dan ditukar otomatis saat pindah pulau (setIsland), jadi daftar ore tiap pulau tidak bercampur.
-local oreFilters: { [string]: string } = {}
-MINE.oreByIsland = {}
-if type(SAVED.oreFiltersByIsland) == "table" then
-	for isl, list in pairs(SAVED.oreFiltersByIsland) do
-		if type(isl) == "string" and type(list) == "table" then
-			MINE.oreByIsland[isl] = {}
-			for k, n in pairs(list) do
-				if type(k) == "string" and type(n) == "string" then MINE.oreByIsland[isl][oreKey(k)] = n end
-			end
-		end
-	end
-	MINE.startIsland = (type(SAVED.oreIsland) == "string" and ORE_DB[SAVED.oreIsland]) and SAVED.oreIsland or "1"
-	for k, n in pairs(MINE.oreByIsland[MINE.startIsland] or {}) do oreFilters[k] = n end
-elseif type(SAVED.oreFilters) == "table" then   -- format simpan lama (satu daftar untuk semua pulau): dianggap milik pulau 1
-	for k, n in pairs(SAVED.oreFilters) do
-		if type(k) == "string" and type(n) == "string" then oreFilters[oreKey(k)] = n end
-	end
-elseif type(SAVED.oreFilter) == "string" and SAVED.oreFilter ~= "" then   -- format simpan lama (satu pilihan)
-	oreFilters[oreKey(SAVED.oreFilter)] = (type(SAVED.oreFilterName) == "string" and SAVED.oreFilterName ~= "") and SAVED.oreFilterName or SAVED.oreFilter
-end
-local learnedOres: { [string]: { [string]: string } } = {}   -- pulau -> kunci -> nama asli di game
-local curIsland = MINE.startIsland or "1"
-if type(SAVED.learnedOres) == "table" then
-	for isl, list in pairs(SAVED.learnedOres) do
-		if type(isl) == "string" and type(list) == "table" then
-			learnedOres[isl] = {}
-			for _, n in ipairs(list) do
-				if type(n) == "string" and n ~= "" then learnedOres[isl][oreKey(n)] = n end
-			end
-		end
-	end
-end
-local refreshOreList: () -> () = function() end
-
--- nomor pulau dari folder induk batu di bawah Workspace.Rocks (nil jika tidak terbaca, mis. folder Roof)
-local function islandOf(rock: Instance): string?
-	local root = workspace:FindFirstChild("Rocks")
-	local cur: Instance? = rock
-	while cur and cur.Parent and cur.Parent ~= root do cur = cur.Parent end
-	return cur and cur.Name:match("^Island(%d+)") or nil
-end
-
-local function setIsland(isl: string?)
-	if isl and isl ~= curIsland then
-		-- simpan pilihan ore pulau lama, muat pilihan pulau baru
-		local keep: { [string]: string } = {}
-		for k, n in pairs(oreFilters) do keep[k] = n end
-		MINE.oreByIsland[curIsland] = keep
-		curIsland = isl
-		table.clear(oreFilters)
-		for k, n in pairs(MINE.oreByIsland[isl] or {}) do oreFilters[k] = n end
-		refreshOreList()
-		toast("Pulau " .. isl .. ": daftar ore diganti")
-	end
-end
-
-local function noteOre(name: string, isl: string?)
-	local island = isl or curIsland
-	local key = oreKey(name)
-	for _, n in ipairs(ORE_DB[island] or {}) do
-		if n == name then return end   -- sudah ada di daftar bawaan dengan nama yang sama
-	end
-	learnedOres[island] = learnedOres[island] or {}
-	if learnedOres[island][key] ~= name then
-		learnedOres[island][key] = name
-		if island == curIsland then refreshOreList() end
-		saveSoon()
-	end
-end
-
-local function oreOf(rock: Model): string?
-	local o = rock:FindFirstChild("Ore")
-	if o then
-		local n = o:GetAttribute("Ore")
-		if type(n) == "string" and n ~= "" then return n end
-	end
-	return nil
-end
-
--- daftar ore untuk pulau tertentu (bawaan + dipelajari), urut abjad
-local function oreListFor(isl: string): { { key: string, name: string } }
-	local m: { [string]: string } = {}
-	for _, n in ipairs(ORE_DB[isl] or {}) do m[oreKey(n)] = n end
-	for k, n in pairs(learnedOres[isl] or {}) do m[k] = n end
-	for k, n in pairs(oreFilters) do   -- ore yang dipilih selalu tampil di daftar
-		if not m[k] then m[k] = n end
-	end
-	local out: { { key: string, name: string } } = {}
-	for k, n in pairs(m) do table.insert(out, { key = k, name = n }) end
-	table.sort(out, function(a, b) return a.name < b.name end)
-	return out
-end
-
--- true jika ore di dalam gundukan sudah terlihat dan BUKAN yang diincar
-local function oreMismatch(rock: Model): boolean
-	if next(oreFilters) == nil then return false end
-	local o = oreOf(rock)
-	return o ~= nil and oreFilters[oreKey(o)] == nil
-end
-local minePosMode = "up"                    -- up | down | front | back | center
-if table.find({ "up", "down", "front", "back", "center" }, SAVED.minePos) then minePosMode = SAVED.minePos end
-local mineApproach = Vector3.new(0, 0, 1)   -- arah horizontal dari batu ke karakter saat batu dipilih (acuan depan/belakang)
-local mineTarget: Model? = nil
-local mineBlacklist: { [Instance]: number } = {}
-local lastSwings: { string } = {}
-local lastNote = 0
-
-local function note(msg: string)
-	if os.clock() - lastNote > 5 then
-		lastNote = os.clock()
-		toast(msg)
-	end
-end
-
-local function pushSwing(s: string)
-	table.insert(lastSwings, s)
-	if #lastSwings > 20 then table.remove(lastSwings, 1) end
-end
-
--- tanda perubahan batu: jumlah descendant, total "keterlihatan" part, atribut angka
-local function rockSignature(rock: Model): (string, number)
-	local n, vis = 0, 0
-	for _, d in ipairs(rock:GetDescendants()) do
-		n += 1
-		if d:IsA("BasePart") then
-			vis += (1 - d.Transparency)
-		end
-	end
-	local attrs = {}
-	for k, v in pairs(rock:GetAttributes()) do
-		if type(v) == "number" then
-			table.insert(attrs, k .. "=" .. tostring(v))
-		end
-	end
-	table.sort(attrs)
-	return ("%d|%.2f|%s"):format(n, vis, table.concat(attrs, ",")), vis
-end
-
-local function isHealthName(name: string): boolean
-	local l = name:lower()
-	return l:find("health", 1, true) ~= nil or l == "hp" or l:find("durab", 1, true) ~= nil
-end
-
-local function healthDepleted(rock: Model): boolean
-	for k, v in pairs(rock:GetAttributes()) do
-		if type(v) == "number" and isHealthName(k) and v <= 0 then return true end
-	end
-	for _, c in ipairs(rock:GetChildren()) do
-		if (c:IsA("NumberValue") or c:IsA("IntValue")) and isHealthName(c.Name) and (c :: any).Value <= 0 then
-			return true
-		end
-	end
-	return false
-end
-
-local function rockAlive(rock: Model): boolean
-	if not rock.Parent then return false end
-	local _, vis = rockSignature(rock)
-	return vis >= 0.05 and not healthDepleted(rock)
-end
-
-function findNearestRock(pos: Vector3, includeDead: boolean?): Model?
-	local root = workspace:FindFirstChild("Rocks")
-	if not root then return nil end
-	local cands: { { m: Model, d: number } } = {}
-	local now = os.clock()
-	for _, m in ipairs(root:GetDescendants()) do
-		if m:IsA("Model") and m.Parent and m.Parent.Name == "SpawnLocation" then
-			local skip = mineBlacklist[m] and mineBlacklist[m] > now
-			if (includeDead or (not skip and not oreMismatch(m))) and rockWanted(m.Name) then
-				local d = (m:GetPivot().Position - pos).Magnitude
-				if d <= MINE.rockRadius then
-					table.insert(cands, { m = m, d = d })
-				end
-			end
-		end
-	end
-	table.sort(cands, function(a, b) return a.d < b.d end)
-	for _, c in ipairs(cands) do
-		if includeDead or rockAlive(c.m) then
-			return c.m
-		end
-	end
-	return nil
-end
-
--- jarak ke part terdekat dari batu + posisinya
-local function rockReach(rock: Model, pos: Vector3): (number, Vector3)
-	local bestD, bestP = math.huge, rock:GetPivot().Position
-	for _, p in ipairs(rock:GetDescendants()) do
-		if p:IsA("BasePart") and p.Transparency < 0.95 then
-			local d = (p.Position - pos).Magnitude
-			if d < bestD then bestD, bestP = d, p.Position end
-		end
-	end
-	return bestD, bestP
-end
-
-local function hasPickaxeEquipped(char: Model): boolean
-	for _, t in ipairs(char:GetChildren()) do
-		if t:IsA("Tool") and t.Name:lower():find("pickaxe", 1, true) then return true end
-	end
-	return false
-end
-
-local function tryEquipPickaxe(char: Model)
-	local bp = player:FindFirstChildOfClass("Backpack")
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	if not (bp and hum) then return end
-	for _, t in ipairs(bp:GetChildren()) do
-		if t:IsA("Tool") and t.Name:lower():find("pickaxe", 1, true) then
-			hum:EquipTool(t)
-			task.wait(0.3)
-			return
-		end
-	end
-end
-
--- Alasan kenapa tidak ada batu yang ditemukan (untuk pesan toast)
-local function whyNoRock(pos: Vector3): string
-	local root = workspace:FindFirstChild("Rocks")
-	if not root then return "Folder Workspace.Rocks tidak ada" end
-	local total, nearest, nearestName, skipped = 0, math.huge, "", 0
-	local now = os.clock()
-	for _, m in ipairs(root:GetDescendants()) do
-		if m:IsA("Model") and m.Parent and m.Parent.Name == "SpawnLocation" then
-			if rockWanted(m.Name) then
-				total += 1
-				if (mineBlacklist[m] and mineBlacklist[m] > now) or oreMismatch(m) then
-					skipped += 1
-				else
-					local d = (m:GetPivot().Position - pos).Magnitude
-					if d < nearest then nearest, nearestName = d, m.Name end
-				end
-			end
-		end
-	end
-	if total == 0 then
-		return next(mineFilters) == nil and "Tidak ada model batu di Workspace.Rocks" or "Tidak ada batu dari jenis yang dipilih"
-	end
-	if nearest == math.huge then
-		return ("Semua %d batu sedang dilewati (baru dipukul / ore tidak sesuai)"):format(skipped)
-	end
-	return ("Tidak ada batu aktif (terdekat: %s, %d stud, sudah hancur)"):format(nearestName, nearest)
-end
-
--- Posisi tujuan karakter relatif ke batu, sesuai dropdown posisi + slider jarak.
--- Jarak dihitung dari TENGAH batu: slider 1 = tepat di tengah batu (nempel), makin besar
--- makin menjauh ke arah posisi yang dipilih (atas/bawah/depan/belakang).
--- "Depan" = sisi yang menghadap karakter saat batu dipilih, "Belakang" = sisi seberangnya.
--- "Tengah" = selalu di tengah batu (jarak diabaikan).
--- [BARU] Auto Kritikal: batu yang masih utuh punya Part "RockCritical" (atribut RockCritical=true) yang membawa Decal
--- retakan putih. Posisi Part itu = titik kritikal. Karakter berdiri di sisi luar titik itu (tegak lurus permukaan,
--- sumbu paling tipis Part) dan menghadap ke titik tersebut. Tidak ada titik aktif -> posisi normal dari dropdown.
--- Disimpan sebagai field MINE (bukan local baru) supaya tidak menambah jatah 200 variabel lokal.
-MINE.critStand = 3   -- jarak berdiri dari titik kritikal (stud); jangkauan pukul sekitar 7
-MINE.critGoal = function(rock: Model, center: Vector3): (Vector3?, Vector3?)
-	local part = rock:FindFirstChild("RockCritical")
-	if not (part and part:IsA("BasePart")) or part:GetAttribute("RockCritical") ~= true then return nil, nil end
-	local decal = part:FindFirstChildOfClass("Decal")
-	if not decal or decal.Transparency > 0.95 then return nil, nil end   -- retakan tidak tampil: bukan titik aktif
-	local pos = part.Position
-	if (pos - center).Magnitude > 60 then return nil, nil end
-	local sz, cfp = part.Size, part.CFrame
-	local axis = cfp.UpVector
-	if sz.X <= sz.Y and sz.X <= sz.Z then
-		axis = cfp.RightVector
-	elseif sz.Z <= sz.Y and sz.Z <= sz.X then
-		axis = cfp.LookVector
-	end
-	if (pos - center):Dot(axis) < 0 then axis = -axis end   -- pilih sisi yang menghadap keluar batu
-	return pos + axis * MINE.critStand, pos
-end
-
-local function rockGoal(rock: Model, approach: Vector3): (Vector3, Vector3)
-	local cf = rock:GetBoundingBox()
-	local c = cf.Position
-	if state.autocrit then
-		local cg, cp = MINE.critGoal(rock, c)
-		if cg and cp then return cg, cp end
-	end
-	local off = math.max(0, (values.mineDist or 1) - 1)
-	local goal = c
-	if minePosMode == "up" then
-		goal = c + Vector3.new(0, off, 0)
-	elseif minePosMode == "down" then
-		goal = c - Vector3.new(0, off, 0)
-	elseif minePosMode == "front" then
-		goal = c + approach * off
-	elseif minePosMode == "back" then
-		goal = c - approach * off
-	end
-	return goal, c
-end
-
-local function mineLoop(token: number)
-	local remote = resolvePath("ReplicatedStorage.Shared.Packages.Knit.Services.ToolService.RF.ToolActivated")
-	if not remote then
-		toast("Remote ToolActivated tidak ditemukan")
-		state.automine = false
-		if switches.automine then switches.automine.Set(false) end
-		refreshActive()
-		return
-	end
-
-	local target: Model? = nil
-	local startedAt = 0
-	local lastSig = ""
-	local lastChange = 0
-
-	-- Terbang ke posisi tujuan + tembus dinding, dijalankan tiap frame fisika selama ada target
-	local charParts: { BasePart } = {}
-	local partsChar: Instance? = nil
-	local partsAt = 0
-	local flyConn = RunService.Stepped:Connect(function(_, dt)
-		local rock = mineTarget
-		local char = player.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not (rock and rock.Parent and char and hrp) then return end
-		local fhum = char:FindFirstChildOfClass("Humanoid")
-		if not fhum or fhum.Health <= 0 then return end   -- karakter mati: jangan paksa TP
-
-		if partsChar ~= char or os.clock() - partsAt > 1 then
-			partsChar, partsAt = char, os.clock()
-			table.clear(charParts)
-			for _, d in ipairs(char:GetDescendants()) do
-				if d:IsA("BasePart") then table.insert(charParts, d) end
-			end
-		end
-		for _, p in ipairs(charParts) do p.CanCollide = false end
-
-		local goal, c = rockGoal(rock, mineApproach)
-		local pos = hrp.Position
-		local delta = goal - pos
-		local step = MINE.instant and 1e9 or (values.mineSpeed or 16) * dt   -- TP: langsung ke tujuan; Pelan: stud/detik dari slider
-		local newPos = (delta.Magnitude <= step) and goal or (pos + delta.Unit * step)
-
-		local look = c - newPos
-		if look.Magnitude < 0.5 then look = -mineApproach end   -- posisi "Tengah": hadap arah datang
-		local up = Vector3.yAxis
-		if math.abs(look.Unit.Y) > 0.99 then up = Vector3.new(0, 0, -1) end   -- hindari gimbal saat menghadap lurus atas/bawah
-		hrp.CFrame = CFrame.lookAt(newPos, newPos + look, up)
-		hrp.AssemblyLinearVelocity = Vector3.zero
-		hrp.AssemblyAngularVelocity = Vector3.zero
-	end)
-
-	local wasDead = false
-	while state.automine and token == mineToken and not unloaded do
-		local char = player.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not (char and hrp and hum) or hum.Health <= 0 then
-			-- mati / sedang respawn: lepas target supaya tidak TP paksa, tunggu sampai hidup lagi
-			wasDead = true
-			target = nil
-			mineTarget = nil
-			task.wait(0.5)
-			continue
-		end
-		if wasDead then
-			wasDead = false
-			task.wait(MINE.respawnDelay)   -- beri waktu karakter siap, lalu cek ulang (bisa mati lagi)
-			continue
-		end
-
-		if target and (not target.Parent or os.clock() - startedAt > MINE.targetTimeout) then
-			mineBlacklist[target] = os.clock() + MINE.blacklistTime
-			target = nil
-		end
-
-		if not target then
-			target = findNearestRock(hrp.Position)
-			if target and MINE.mode == "cannon" then   -- selalu lewat meriam dulu untuk setiap target baru, berapa pun jaraknya
-				MINE.cannonHop(hrp)   -- mineTarget masih kosong, jadi TP ke target belum jalan saat terlontar
-			end
-			mineTarget = target
-			startedAt = os.clock()
-			lastSig = ""
-			lastChange = os.clock()
-			if not target then
-				note(whyNoRock(hrp.Position))
-				task.wait(1.5)
-				continue
-			end
-			local pc = target:GetPivot().Position
-			local d = Vector3.new(hrp.Position.X - pc.X, 0, hrp.Position.Z - pc.Z)
-			mineApproach = d.Magnitude > 0.1 and d.Unit or Vector3.new(0, 0, 1)
-		end
-
-		local rock = target
-		if not rock then continue end
-		local goal = rockGoal(rock, mineApproach)
-		if (hrp.Position - goal).Magnitude > MINE.arriveTol then
-			-- masih terbang ke posisi: jangan hitung sebagai macet maupun timeout
-			lastChange = os.clock()
-			startedAt = os.clock()
-			task.wait(0.1)
-		else
-			local sig, vis = rockSignature(rock)
-			if vis < 0.05 or healthDepleted(rock) then
-				-- batu sudah hancur: langsung pindah
-				mineBlacklist[rock] = os.clock() + MINE.blacklistTime
-				target = nil
-				mineTarget = nil
-				continue
-			end
-			-- cek isi gundukan: kalau ore sudah terlihat dan tidak sesuai pilihan, pindah ke gundukan lain
-			local ore = oreOf(rock)
-			if ore then noteOre(ore, islandOf(rock)) end
-			if ore and next(oreFilters) ~= nil and oreFilters[oreKey(ore)] == nil then
-				mineBlacklist[rock] = os.clock() + MINE.mismatchBlacklist
-				target = nil
-				mineTarget = nil
-				continue
-			end
-			if sig ~= lastSig then
-				lastSig = sig
-				lastChange = os.clock()
-			elseif os.clock() - lastChange > MINE.stallTime then
-				-- tidak ada perubahan: anggap selesai/macet, pindah
-				mineBlacklist[rock] = os.clock() + MINE.blacklistTime
-				target = nil
-				mineTarget = nil
-				continue
-			end
-
-			-- tanpa Pickaxe di tangan: langsung panggil remote
-			local ok, res = pcall(remote.InvokeServer, remote, "Pickaxe", nil)
-			pushSwing(ok and tostring(res) or ("ERR " .. tostring(res)))
-			if state.autoattack then
-				-- pola dari log Zenith: ToolActivated("Pickaxe") dan ("Weapon") bergantian,
-				-- masing-masing ~tiap 0.1 detik. Mob di dekat karakter ikut terserang oleh server.
-				task.wait(MINE.swingDelay() / 2)
-				local okW, resW = pcall(remote.InvokeServer, remote, "Weapon", nil)
-				pushSwing("W:" .. (okW and tostring(resW) or ("ERR " .. tostring(resW))))
-				task.wait(MINE.swingDelay() / 2)
-			else
-				task.wait(MINE.swingDelay())
-			end
-		end
-	end
-
-	flyConn:Disconnect()
-	mineTarget = nil
-end
-
--- Diagnosa: salin kondisi batu target + hasil pukulan terakhir
-local function dumpMineStatus()
-	local out: { string } = {}
-	table.insert(out, "Hasil swing terakhir: " .. (#lastSwings > 0 and table.concat(lastSwings, " | ") or "(belum ada)"))
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local rock = mineTarget or (hrp and findNearestRock(hrp.Position, true))
-	if not rock then
-		table.insert(out, "Tidak ada batu terdekat.")
-		exportText("MineStatus", out)
-		return
-	end
-	local sig, vis = rockSignature(rock)
-	table.insert(out, "Batu: " .. rock:GetFullName())
-	table.insert(out, "Signature: " .. sig .. "  | vis=" .. ("%.2f"):format(vis))
-	for k, v in pairs(rock:GetAttributes()) do
-		table.insert(out, "attr " .. k .. " = " .. tostring(v))
-	end
-	for _, c in ipairs(rock:GetChildren()) do
-		local line = ("child %s [%s]"):format(c.Name, c.ClassName)
-		if c:IsA("Model") then
-			local cvis = 0
-			for _, d in ipairs(c:GetDescendants()) do
-				if d:IsA("BasePart") then cvis += (1 - d.Transparency) end
-			end
-			line ..= ("  vis=%.2f"):format(cvis)
-		elseif c:IsA("BasePart") then
-			line ..= ("  T=%.2f CanCollide=%s"):format(c.Transparency, tostring(c.CanCollide))
-		elseif c:IsA("ValueBase") then
-			line ..= "  Value=" .. tostring((c :: any).Value)
-		end
-		for k, v in pairs(c:GetAttributes()) do
-			line ..= (" {%s=%s}"):format(k, tostring(v))
-		end
-		table.insert(out, line)
-	end
-	exportText("MineStatus", out)
-end
-
--- ---- Tab Mining ----
-local miningPage = pages["Mining"]
-sectionLabel(miningPage, 0, "Auto")
-addToggleCard(miningPage, 1, "Auto Mine", "Terbang / TP ke batu terdekat sesuai filter, lalu pukul sampai hancur.", "automine", function(on)
-	mineToken += 1
-	if on then
-		-- Auto Mine dan Auto Mob sama-sama menggerakkan karakter: tidak boleh jalan bersamaan
-		if state.automob then
-			state.automob = false
-			if switches.automob then switches.automob.Set(false) end
-		end
-		if state.autoraid then
-			state.autoraid = false
-			if switches.autoraid then switches.autoraid.Set(false) end
-		end
-		task.spawn(mineLoop, mineToken)
-	end
-end)
-
-addToggleCard(miningPage, 4, "Auto Kritikal", "Saat Auto Mine ON: pindah langsung ke titik retakan putih (kritikal) di batu dan pukul dari situ. Kalau tidak ada retakan, pakai posisi biasa.", "autocrit", function(on)
-	toast(on and "Auto Kritikal ON" or "Auto Kritikal OFF")
-end)
-
--- Serang mob sambil mining: ikut memanggil ToolActivated("Weapon") bergantian dengan Pickaxe.
--- Hanya berjalan selama Auto Mine ON (dibaca di mineLoop lewat state.autoattack).
-addToggleCard(miningPage, 2, "Attack Sambil Mining", "Ikut menyerang mob terdekat saat Auto Mine menyala.", "autoattack", function(on)
-	toast(on and "Attack ON" or "Attack OFF")
-end)
-
--- Target batu: scan jenis batu di sekitar karakter (sesuai map sekarang), lalu pilih dari dropdown
-sectionLabel(miningPage, 10, "Target Batu")
-local ALL_ID = "__all"
-local targetDrop: any = nil
-saveExtra = function()
-	local learned: { [string]: { string } } = {}
-	for isl, m in pairs(learnedOres) do
-		learned[isl] = {}
-		for _, n in pairs(m) do table.insert(learned[isl], n) end
-		table.sort(learned[isl])
-	end
-	return {
-		minePos = minePosMode, mineFilters = mineFilters, oreIsland = curIsland, moveMode = MINE.mode or "slow", cannonByIsland = (function() local t: { [string]: any } = {}; for isl, v in pairs(MINE.cannonByIsland or {}) do t[isl] = { v.X, v.Y, v.Z } end; return t end)(), oreFiltersByIsland = (function() local t: { [string]: any } = {}; for isl, m in pairs(MINE.oreByIsland) do t[isl] = m end; t[curIsland] = oreFilters; return t end)(), learnedOres = learned,
-		mobFilters = mobFilters,
-		raidPos = MINE.raidPos and { MINE.raidPos.X, MINE.raidPos.Y, MINE.raidPos.Z } or nil,
-		rerollTargets = MINE.rerollText or "",
-	}
-end
-
-local function scanRockTypes()
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local root = workspace:FindFirstChild("Rocks")
-	if not hrp then toast("Karakter belum siap") return end
-	if not root then toast("Folder Workspace.Rocks tidak ada") return end
-
-	local nearest = findNearestRock(hrp.Position, true)
-	if nearest then setIsland(islandOf(nearest)) end
-	local counts: { [string]: number } = {}
-	for _, m in ipairs(root:GetDescendants()) do
-		if m:IsA("Model") and m.Parent and m.Parent.Name == "SpawnLocation" then
-			if (m:GetPivot().Position - hrp.Position).Magnitude <= MINE.scanRadius then
-				counts[m.Name] = (counts[m.Name] or 0) + 1
-				local o = oreOf(m)
-				if o then noteOre(o, islandOf(m)) end
-			end
-		end
-	end
-
-	local names: { string } = {}
-	for n in pairs(counts) do table.insert(names, n) end
-	table.sort(names)
-
-	local opts = { { id = ALL_ID, label = "Semua jenis" } }
-	local have: { [string]: boolean } = {}
-	for _, n in ipairs(names) do
-		have[n:lower()] = true
-		table.insert(opts, { id = n:lower(), label = ("%s  (%d)"):format(n, counts[n]) })
-	end
-	-- jenis yang sudah dipilih tetap ada di daftar walau tidak ditemukan di sekitar (mis. beda area)
-	local extra: { string } = {}
-	for k in pairs(mineFilters) do
-		if not have[k] then table.insert(extra, k) end
-	end
-	table.sort(extra)
-	for _, k in ipairs(extra) do
-		table.insert(opts, { id = k, label = mineFilters[k] })
-	end
-	targetDrop.SetOptions(opts, mineFilters)
-	toast(#names > 0 and (#names .. " jenis batu ditemukan") or "Tidak ada batu di sekitar")
-end
-
-local btnScan = makeButton(miningPage, 11, "Scan Jenis Batu & Ore", T.accent2, 36)
-hover(btnScan, T.accent2)
-btnScan.MouseButton1Click:Connect(scanRockTypes)
-
--- jenis batu yang tersimpan tetap muncul di daftar sampai Scan berikutnya
-local targetOpts = { { id = ALL_ID, label = "Semua jenis" } }
-do
-	local keys: { string } = {}
-	for k in pairs(mineFilters) do table.insert(keys, k) end
-	table.sort(keys)
-	for _, k in ipairs(keys) do
-		table.insert(targetOpts, { id = k, label = mineFilters[k] })
-	end
-end
--- Ore yang diincar: pilih ore, gundukan yang isinya tidak sesuai ditinggalkan
-local ORE_ALL = "__all"
-local oreDrop: any = nil
-local function buildOreOpts(): { { id: string, label: string } }
-	local opts = { { id = ORE_ALL, label = "Semua ore" } }
-	for _, o in ipairs(oreListFor(curIsland)) do
-		table.insert(opts, { id = o.key, label = o.name })
-	end
-	return opts
-end
-refreshOreList = function()
-	if oreDrop then oreDrop.SetOptions(buildOreOpts(), oreFilters) end
-	if MINE.mapBtn then MINE.mapBtn.Text = "Map " .. curIsland .. "  v" end
-end
-
--- Jenis batu & ore dalam SATU kotak (dua dropdown berdampingan), keduanya multi-pilih
-targetDrop, oreDrop = addDropdownCard(miningPage, 12, {
-	title = "Jenis Batu yang Diincar",
-	options = targetOpts,
-	multi = true,
-	allId = ALL_ID,
-	selected = mineFilters,
-	onChange = function(picked)
-		table.clear(mineFilters)
-		for id, label in pairs(picked) do
-			mineFilters[id] = (label:gsub("%s+%(%d+%)$", ""))
-		end
-		table.clear(mineBlacklist)
-		saveSoon()
-	end,
-}, {
-	title = "Ore yang Diincar",
-	options = buildOreOpts(),
-	multi = true,
-	allId = ORE_ALL,
-	selected = oreFilters,
-	onChange = function(picked)
-		table.clear(oreFilters)
-		for id, label in pairs(picked) do
-			oreFilters[id] = label
-		end
-		table.clear(mineBlacklist)
-		saveSoon()
-	end,
-})
-
--- Kotak kecil "Map N" di samping judul "Ore yang Diincar": klik untuk ganti 1 -> 2 -> 3 -> 4,
--- daftar ore otomatis diganti sesuai map yang dipilih (pilihan ore tiap map disimpan sendiri-sendiri).
-do
-	local btn = new("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 8),
-		Size = UDim2.fromOffset(58, 20),
-		BackgroundColor3 = T.bg,
-		Text = "Map " .. curIsland .. "  v",
-		TextColor3 = T.text,
-		Font = Enum.Font.GothamBold,
-		TextSize = 11,
-		AutoButtonColor = false,
-	}, oreDrop.Slot)
-	round(btn, 6)
-	stroke(btn, T.accent, 1, 0.2)
-	hover(btn, T.bg)
-	MINE.mapBtn = btn
-	btn.MouseButton1Click:Connect(function()
-		local nxt = tostring((tonumber(curIsland) or 1) % 4 + 1)
-		setIsland(nxt)
-		saveSoon()
-	end)
-end
-
-sectionLabel(miningPage, 40, "Posisi & Gerak")
-addDropdownCard(miningPage, 41, {
-	title = "Posisi terhadap Batu",
-	options = {
-		{ id = "up", label = "Atas (Up)" },
-		{ id = "down", label = "Bawah (Down)" },
-		{ id = "front", label = "Depan (Front)" },
-		{ id = "back", label = "Belakang (Back)" },
-		{ id = "center", label = "Tengah (Center)" },
-	},
-	defaultId = minePosMode,
-	onSelect = function(id)
-		minePosMode = id
-		saveSoon()
-	end,
-}, {
-	title = "Mode Gerak",
-	options = {
-		{ id = "slow", label = "Pelan (terbang)" },
-		{ id = "cannon", label = "TP" },
-	},
-	defaultId = (SAVED.moveMode == "cannon") and "cannon" or "slow",   -- simpanan lama "instant" otomatis jadi "slow"
-	onSelect = function(id)
-		MINE.mode = id
-		MINE.instant = (id ~= "slow")   -- TP: langsung ke tujuan tanpa terbang pelan
-		saveSoon()
-	end,
-})
--- Terapkan mode tersimpan saat script dimuat (dropdown tidak memanggil onSelect saat awal)
-MINE.mode = (SAVED.moveMode == "cannon") and "cannon" or "slow"
-MINE.instant = (MINE.mode ~= "slow")
-
--- Mode "TP": TP ke meriam -> tekan prompt (E) -> setelah terlontar baru TP ke target.
--- Posisi meriam disimpan lewat tombol di bawah (berdiri tepat di dekat meriam, lalu tekan).
--- Posisi meriam disimpan PER MAP (pulau): cukup simpan sekali per map, tersimpan terus di file save
--- dan otomatis dipakai lagi setiap kali script dimuat / pindah map.
-MINE.cannonByIsland = {}
-MINE.cannonPromptByIsland = {}
-if type(SAVED.cannonByIsland) == "table" then
-	for isl, v in pairs(SAVED.cannonByIsland) do
-		if type(v) == "table" and tonumber(v[1]) and tonumber(v[2]) and tonumber(v[3]) then
-			MINE.cannonByIsland[tostring(isl)] = Vector3.new(v[1], v[2], v[3])
-		end
-	end
-end
--- simpanan versi lama (satu posisi saja) dianggap milik map terakhir yang aktif
-if type(SAVED.cannonPos) == "table" and tonumber(SAVED.cannonPos[1]) and tonumber(SAVED.cannonPos[2]) and tonumber(SAVED.cannonPos[3]) and not MINE.cannonByIsland[curIsland] then
-	MINE.cannonByIsland[curIsland] = Vector3.new(SAVED.cannonPos[1], SAVED.cannonPos[2], SAVED.cannonPos[3])
-end
--- Pusat area raid (disimpan lewat tombol di bagian Auto Raid)
-MINE.raidPos = nil
-if type(SAVED.raidPos) == "table" and tonumber(SAVED.raidPos[1]) and tonumber(SAVED.raidPos[2]) and tonumber(SAVED.raidPos[3]) then
-	MINE.raidPos = Vector3.new(SAVED.raidPos[1], SAVED.raidPos[2], SAVED.raidPos[3])
-end
-
-MINE.cannonHop = function(hrp: BasePart)
-	local isl = curIsland
-	local cp: Vector3? = MINE.cannonByIsland[isl]
-	if not cp then
-		toast("Posisi meriam Map " .. isl .. " belum disimpan")
-		return
-	end
-	hrp.CFrame = CFrame.new(cp)
-	hrp.AssemblyLinearVelocity = Vector3.zero
-	task.wait(0.15)
-	local prompt: ProximityPrompt? = MINE.cannonPromptByIsland[isl]
-	if not (prompt and prompt.Parent) then
-		prompt = nil
-		local bestD = 25
-		for _, d in ipairs(workspace:GetDescendants()) do
-			if d:IsA("ProximityPrompt") then
-				local par = d.Parent
-				local pos: Vector3? = nil
-				if par and par:IsA("BasePart") then
-					pos = par.Position
-				elseif par and par:IsA("Model") then
-					pos = par:GetPivot().Position
-				end
-				if pos and (pos - cp).Magnitude < bestD then
-					bestD = (pos - cp).Magnitude
-					prompt = d
-				end
-			end
-		end
-		MINE.cannonPromptByIsland[isl] = prompt
-	end
-	if not prompt then
-		toast("Prompt meriam tidak ditemukan dekat posisi tersimpan")
-		return
-	end
-	if not fireproximityprompt then
-		toast("Executor tidak mendukung fireproximityprompt")
-		return
-	end
-	pcall(fireproximityprompt, prompt)
-	-- tunggu sampai terlontar (kecepatan tinggi / sudah jauh dari meriam), maksimal 2 detik
-	local t0 = os.clock()
-	while os.clock() - t0 < 2 do
-		task.wait(0.05)
-		if hrp.AssemblyLinearVelocity.Magnitude > 40 or (hrp.Position - cp).Magnitude > 15 then break end
-	end
-	task.wait(0.1)
-end
-
-values.mineDist = values.mineDist or 4
-addSliderCard(miningPage, 42, "Jarak ke Batu", "1 = tepat di tengah batu, makin besar makin menjauh (stud)", "mineDist", 1, 30, 100,
-	true)
-values.mineSpeed = values.mineSpeed or 16
-addSliderCard(miningPage, 43, "Kecepatan Gerak", "Stud/detik. Jalan normal = 16, terlalu tinggi berisiko kick", "mineSpeed", 1, 100, 300,
-	true)
-values.hitRate = values.hitRate or 10
-addSliderCard(miningPage, 44, "Kecepatan Pukul", "Pukulan per detik (Auto Mine & Auto Mob). 10 = sama dengan client asli, makin tinggi makin berisiko", "hitRate", 5, 25, 40,
-	true)
-
-do
-	local btnCannon = makeButton(miningPage, 45, "Simpan Posisi Meriam (berdiri di dekat meriam)", T.accent2, 36)
-	hover(btnCannon, T.accent2)
-	btnCannon.MouseButton1Click:Connect(function()
-		local char = player.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not hrp then
-			toast("Karakter tidak ditemukan")
-			return
-		end
-		MINE.cannonByIsland[curIsland] = hrp.Position
-		MINE.cannonPromptByIsland[curIsland] = nil
-		saveSoon()
-		toast("Posisi meriam Map " .. curIsland .. " disimpan")
-	end)
-end
-
--- =====================================================
--- AUTO MOB (tab Mining)
--- Sama seperti Auto Mine, tapi targetnya mob: terbang ke mob terdekat (jenis sesuai pilihan),
--- menghadap mob, lalu memanggil ToolActivated("Weapon") tiap ~0.1 detik.
--- Memakai slider "Jarak ke Batu" + "Kecepatan Gerak" dan dropdown "Posisi terhadap Batu" yang sama.
--- Mob = Model ber-Humanoid yang bukan karakter pemain (dicari di Workspace.Living kalau ada, kalau tidak di Workspace).
--- Auto Mine & Auto Mob saling mematikan, dan memakai mineToken yang sama.
--- =====================================================
--- Dibungkus fungsi sendiri supaya variabel lokalnya tidak menambah jatah 200 register chunk utama.
-;(function()
-local MOB_ALL = "__all"
--- targetTimeout = detik tanpa mob kena damage sebelum ganti mob (timer di-reset tiap HP mob berkurang); maxTime = batas keras per mob
--- raidRadius = radius area raid (stud) dari pusat yang disimpan; hanya mob di dalam radius ini yang diserang Auto Raid
-local MOBCFG = { targetTimeout = 20, maxTime = 240, blacklistTime = 20, arriveTol = 3, raidRadius = 120 }
-local mobBlacklist: { [Model]: number } = {}
-local mobTarget: Model? = nil
-local mobDrop: any = nil
-
--- "Zombie12" / "Zombie_12" -> "Zombie" (nomor di belakang nama dianggap ID instance, bukan jenis)
-local function mobBase(n: string): string
-	local b = n:gsub("[%s_]*%d+$", "")
-	if b == "" then return n end
-	return b
-end
-
-local function mobRootOf(m: Model): BasePart?
-	return (m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart")) :: any
-end
-
-local function eachMob(fn: (Model, Humanoid, BasePart) -> ())
-	local container: Instance = workspace:FindFirstChild("Living") or workspace
-	for _, h in ipairs(container:GetDescendants()) do
-		if h:IsA("Humanoid") then
-			local m = h.Parent
-			if m and m:IsA("Model") and not Players:GetPlayerFromCharacter(m) then
-				local r = mobRootOf(m)
-				if r then fn(m, h, r) end
-			end
-		end
-	end
-end
-
-local function mobWanted(name: string): boolean
-	return next(mobFilters) == nil or mobFilters[mobBase(name):lower()] ~= nil
-end
-
-local function findNearestMob(pos: Vector3): Model?
-	local best: Model? = nil
-	local bestD = math.huge
-	local now = os.clock()
-	eachMob(function(m, h, r)
-		if h.Health > 0 and mobWanted(m.Name) and not (mobBlacklist[m] and mobBlacklist[m] > now) then
-			local d = (r.Position - pos).Magnitude
-			if d < bestD then best, bestD = m, d end
-		end
-	end)
-	return best
-end
-
--- Mob di area raid: semua Humanoid non-pemain dalam radius dari pusat raid (nama/jenis mob diabaikan,
--- filter "Mob yang Diincar" tidak dipakai). Cari di Workspace.Living dulu, kalau kosong baru seluruh Workspace.
-local function findRaidMob(pos: Vector3): Model?
-	local center: Vector3? = MINE.raidPos
-	if not center then return nil end
-	local best: Model? = nil
-	local bestD = math.huge
-	local now = os.clock()
-	local function scan(container: Instance)
-		for _, h in ipairs(container:GetDescendants()) do
-			if h:IsA("Humanoid") and h.Health > 0 then
-				local m = h.Parent
-				if m and m:IsA("Model") and not Players:GetPlayerFromCharacter(m) and not (mobBlacklist[m] and mobBlacklist[m] > now) then
-					local r = mobRootOf(m)
-					-- [FIX wave 2] mob diterima kalau dekat pusat raid ATAU dekat posisi pemain saat ini
-					-- (musuh yang mendatangi kita / pemain dipindah game ke arena wave berikutnya)
-					if r and ((r.Position - center).Magnitude <= MOBCFG.raidRadius or (r.Position - pos).Magnitude <= MOBCFG.raidRadius) then
-						local d = (r.Position - pos).Magnitude
-						if d < bestD then best, bestD = m, d end
-					end
-				end
-			end
-		end
-	end
-	local living = workspace:FindFirstChild("Living")
-	if living then scan(living) end
-	if not best then scan(workspace) end
-	if not best and next(mobBlacklist) ~= nil then
-		-- [FIX wave 2] model mob bisa dipakai ulang (pooling) antar wave: kalau semua yang tersisa masuk blacklist,
-		-- buang blacklist dan coba lagi sekali supaya wave baru tidak dilewati
-		table.clear(mobBlacklist)
-		if living then scan(living) end
-		if not best then scan(workspace) end
-	end
-	return best
-end
-
-local function whyNoMob(pos: Vector3): string
-	local total, skipped = 0, 0
-	local now = os.clock()
-	eachMob(function(m, h, r)
-		if h.Health > 0 and mobWanted(m.Name) then
-			total += 1
-			if mobBlacklist[m] and mobBlacklist[m] > now then skipped += 1 end
-		end
-	end)
-	if total == 0 then
-		return next(mobFilters) == nil and "Tidak ada mob hidup ditemukan" or "Tidak ada mob hidup dari jenis yang dipilih"
-	end
-	return ("Semua %d mob sedang dilewati (macet / baru dicoba)"):format(skipped)
-end
-
--- Posisi tujuan karakter relatif ke mob (sama seperti rockGoal): Atas/Bawah/Depan/Belakang/Tengah.
--- Depan/Belakang mengikuti arah hadap mob saat ini (mob bergerak, jadi dihitung ulang tiap frame).
-local function mobGoal(m: Model): (Vector3, Vector3)
-	local r = mobRootOf(m)
-	local c = r and r.Position or m:GetPivot().Position
-	local off = math.max(0, (values.mineDist or 1) - 1)
-	local flat = Vector3.new(0, 0, 1)
-	if r then
-		local lv = r.CFrame.LookVector
-		local f = Vector3.new(lv.X, 0, lv.Z)
-		if f.Magnitude > 0.01 then flat = f.Unit end
-	end
-	local goal = c
-	if minePosMode == "up" then
-		goal = c + Vector3.new(0, off, 0)
-	elseif minePosMode == "down" then
-		goal = c - Vector3.new(0, off, 0)
-	elseif minePosMode == "front" then
-		goal = c + flat * off
-	elseif minePosMode == "back" then
-		goal = c - flat * off
-	end
-	return goal, c
-end
-
-local function mobLoop(token: number, raid: boolean?)
-	local remote = resolvePath("ReplicatedStorage.Shared.Packages.Knit.Services.ToolService.RF.ToolActivated")
-	if not remote then
-		toast("Remote ToolActivated tidak ditemukan")
-		local selfKey = raid and "autoraid" or "automob"
-		state[selfKey] = false
-		if switches[selfKey] then switches[selfKey].Set(false) end
-		refreshActive()
-		return
-	end
-
-	local target: Model? = nil
-	local startedAt = 0   -- waktu terakhir ada kemajuan (mob kena damage / masih terbang ke mob)
-	local pickedAt = 0
-	local lastHp = 0
-
-	-- Terbang ke posisi tujuan + tembus dinding, tiap frame fisika selama ada target
-	local charParts: { BasePart } = {}
-	local partsChar: Instance? = nil
-	local partsAt = 0
-	local flyConn = RunService.Stepped:Connect(function(_, dt)
-		local m = mobTarget
-		local char = player.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not (m and m.Parent and char and hrp) then return end
-		local fhum = char:FindFirstChildOfClass("Humanoid")
-		if not fhum or fhum.Health <= 0 then return end   -- karakter mati: jangan paksa TP
-
-		if partsChar ~= char or os.clock() - partsAt > 1 then
-			partsChar, partsAt = char, os.clock()
-			table.clear(charParts)
-			for _, d in ipairs(char:GetDescendants()) do
-				if d:IsA("BasePart") then table.insert(charParts, d) end
-			end
-		end
-		for _, p in ipairs(charParts) do p.CanCollide = false end
-
-		local goal, c = mobGoal(m)
-		local pos = hrp.Position
-		local delta = goal - pos
-		local step = MINE.instant and 1e9 or (values.mineSpeed or 16) * dt   -- TP: langsung ke tujuan; Pelan: stud/detik dari slider
-		local newPos = (delta.Magnitude <= step) and goal or (pos + delta.Unit * step)
-
-		local look = c - newPos
-		if look.Magnitude < 0.5 then look = hrp.CFrame.LookVector end   -- posisi "Tengah": pertahankan arah hadap
-		local up = Vector3.yAxis
-		if math.abs(look.Unit.Y) > 0.99 then up = Vector3.new(0, 0, -1) end
-		hrp.CFrame = CFrame.lookAt(newPos, newPos + look, up)
-		hrp.AssemblyLinearVelocity = Vector3.zero
-		hrp.AssemblyAngularVelocity = Vector3.zero
-	end)
-
-	local wasDead = false
-	local flyStart = 0   -- [FIX wave 2] kapan mulai terbang ke target (Auto Raid): target yang tak kunjung terjangkau dilepas
-	while (if raid then state.autoraid else state.automob) and token == mineToken and not unloaded do
-		local char = player.Character
-		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not (char and hrp and hum) or hum.Health <= 0 then
-			-- mati / sedang respawn: lepas target supaya tidak TP paksa, tunggu sampai hidup lagi
-			wasDead = true
-			target = nil
-			mobTarget = nil
-			task.wait(0.5)
-			continue
-		end
-		if wasDead then
-			wasDead = false
-			task.wait(MINE.respawnDelay)   -- beri waktu karakter siap, lalu cek ulang (bisa mati lagi)
-			continue
-		end
-
-		-- target mati / hilang / terlalu lama: ganti
-		if target then
-			local th = target:FindFirstChildOfClass("Humanoid")
-			if not target.Parent or not th or th.Health <= 0 then
-				target = nil
-				mobTarget = nil
-			elseif raid and (function()
-				-- [FIX wave 2] Auto Raid: lepas target yang sudah keluar dari area raid / jauh dari kita (mob sisa wave lama
-				-- yang dipindah game, atau tidak terjangkau) supaya mob wave baru bisa dipilih
-				local tr = mobRootOf(target)
-				if not tr then return true end
-				local cen: Vector3? = MINE.raidPos
-				local inArea = (cen and (tr.Position - cen).Magnitude <= MOBCFG.raidRadius) or (tr.Position - hrp.Position).Magnitude <= MOBCFG.raidRadius
-				if not inArea then return true end
-				return th.Health >= lastHp - 0.01 and flyStart > 0 and os.clock() - flyStart > 12
-			end)() then
-				mobBlacklist[target] = os.clock() + 5
-				target = nil
-				mobTarget = nil
-			elseif th.Health < lastHp - 0.01 then
-				-- mob kena damage: masih dalam proses dibunuh, jangan pindah
-				lastHp = th.Health
-				startedAt = os.clock()
-			elseif os.clock() - startedAt > MOBCFG.targetTimeout or os.clock() - pickedAt > MOBCFG.maxTime then
-				mobBlacklist[target] = os.clock() + MOBCFG.blacklistTime
-				target = nil
-				mobTarget = nil
-			elseif th.Health > lastHp then
-				lastHp = th.Health   -- mob regen: naikkan acuan HP
-			end
-		end
-
-		if not target then
-			target = if raid then findRaidMob(hrp.Position) else findNearestMob(hrp.Position)
-			if target and not raid and MINE.mode == "cannon" then   -- selalu lewat meriam dulu untuk setiap target baru, berapa pun jaraknya
-				MINE.cannonHop(hrp)
-			end
-			mobTarget = target
-			startedAt = os.clock()
-			pickedAt = os.clock()
-			flyStart = os.clock()
-			local nh = target and target:FindFirstChildOfClass("Humanoid")
-			lastHp = nh and nh.Health or 0
-			if not target then
-				note(raid and "Menunggu mob di area raid..." or whyNoMob(hrp.Position))
-				task.wait(raid and 0.4 or 1.5)
-				continue
-			end
-		end
-
-		local mob = target
-		if not mob then continue end
-		local goal, c = mobGoal(mob)
-		local off = math.max(0, (values.mineDist or 1) - 1)
-		local dGoal = (hrp.Position - goal).Magnitude
-		local dMob = (hrp.Position - c).Magnitude
-		if dGoal > MOBCFG.arriveTol and dMob > off + 6 then
-			-- masih terbang ke mob: belum memukul, jangan hitung sebagai timeout
-			startedAt = os.clock()
-			task.wait(0.1)
-		else
-			flyStart = os.clock()   -- sudah sampai: reset penghitung terbang
-			local ok, res = pcall(remote.InvokeServer, remote, "Weapon", nil)
-			pushSwing("M:" .. (ok and tostring(res) or ("ERR " .. tostring(res))))
-			task.wait(MINE.swingDelay())
-		end
-	end
-
-	flyConn:Disconnect()
-	mobTarget = nil
-end
-
-sectionLabel(miningPage, 20, "Target Mob")
-addToggleCard(miningPage, 3, "Auto Mob", "Cari mob sesuai filter, dekati, lalu serang terus. Tidak bisa jalan bareng Auto Mine.", "automob", function(on)
-	mineToken += 1
-	if on then
-		if state.automine then
-			state.automine = false
-			if switches.automine then switches.automine.Set(false) end
-		end
-		if state.autoraid then
-			state.autoraid = false
-			if switches.autoraid then switches.autoraid.Set(false) end
-		end
-		task.spawn(mobLoop, mineToken)
-	end
-end)
-
--- Auto Raid: serang semua mob di area raid (jenis bebas). Memakai slider Jarak, Kecepatan Gerak, Kecepatan Pukul
--- dan dropdown Posisi yang sama dengan Auto Mine / Auto Mob. Tidak lewat meriam.
-addToggleCard(miningPage, 5, "Auto Raid", "Serang semua mob di area raid (jenis bebas, tanpa filter). Simpan pusat area raid dulu di bagian bawah.", "autoraid", function(on)
-	mineToken += 1
-	if on then
-		if not MINE.raidPos then
-			toast("Simpan pusat area raid dulu (tombol di bagian Auto Raid)")
-			state.autoraid = false
-			if switches.autoraid then switches.autoraid.Set(false) end
-			refreshActive()
-			return
-		end
-		for _, k in ipairs({ "automine", "automob" }) do
-			if state[k] then
-				state[k] = false
-				if switches[k] then switches[k].Set(false) end
-			end
-		end
-		task.spawn(mobLoop, mineToken, true)
-	end
-end)
-
--- Scan mob hidup di game, urut abjad, lalu isi dropdown (multi-pilih)
-local function scanMobTypes()
-	local counts: { [string]: { n: number, name: string } } = {}
-	eachMob(function(m, h, r)
-		if h.Health > 0 then
-			local b = mobBase(m.Name)
-			local k = b:lower()
-			local e = counts[k]
-			if e then e.n += 1 else counts[k] = { n = 1, name = b } end
-		end
-	end)
-
-	local keys: { string } = {}
-	for k in pairs(counts) do table.insert(keys, k) end
-	table.sort(keys, function(a, b) return counts[a].name < counts[b].name end)
-
-	local opts = { { id = MOB_ALL, label = "Semua mob" } }
-	for _, k in ipairs(keys) do
-		table.insert(opts, { id = k, label = ("%s  (%d)"):format(counts[k].name, counts[k].n) })
-	end
-	-- jenis yang sudah dipilih tetap ada di daftar walau tidak ditemukan saat ini
-	local extra: { string } = {}
-	for k in pairs(mobFilters) do
-		if not counts[k] then table.insert(extra, k) end
-	end
-	table.sort(extra)
-	for _, k in ipairs(extra) do
-		table.insert(opts, { id = k, label = mobFilters[k] })
-	end
-	mobDrop.SetOptions(opts, mobFilters)
-	toast(#keys > 0 and (#keys .. " jenis mob ditemukan") or "Tidak ada mob ditemukan")
-end
-
-local btnScanMob = makeButton(miningPage, 21, "Scan Jenis Mob", T.accent2, 36)
-hover(btnScanMob, T.accent2)
-btnScanMob.MouseButton1Click:Connect(scanMobTypes)
-
-local mobOpts = { { id = MOB_ALL, label = "Semua mob" } }
-do
-	local keys: { string } = {}
-	for k in pairs(mobFilters) do table.insert(keys, k) end
-	table.sort(keys)
-	for _, k in ipairs(keys) do
-		table.insert(mobOpts, { id = k, label = mobFilters[k] })
-	end
-end
-mobDrop = addDropdownCard(miningPage, 22, {
-	title = "Mob yang Diincar",
-	options = mobOpts,
-	multi = true,
-	allId = MOB_ALL,
-	selected = mobFilters,
-	onChange = function(picked)
-		table.clear(mobFilters)
-		for id, label in pairs(picked) do
-			mobFilters[id] = (label:gsub("%s+%(%d+%)$", ""))
-		end
-		table.clear(mobBlacklist)
-		saveSoon()
-	end,
-})
-sectionLabel(miningPage, 50, "Auto Raid")
-local btnRaid = makeButton(miningPage, 51, "Simpan Pusat Area Raid (berdiri di tengah arena)", T.accent2, 36)
-hover(btnRaid, T.accent2)
-btnRaid.MouseButton1Click:Connect(function()
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not hrp then
-		toast("Karakter tidak ditemukan")
-		return
-	end
-	MINE.raidPos = hrp.Position
-	table.clear(mobBlacklist)
-	saveSoon()
-	toast("Pusat area raid disimpan (radius " .. MOBCFG.raidRadius .. " stud)")
-end)
-end)() -- akhir blok Auto Mob
-
--- =====================================================
--- AUTO REROLL RACE (tab Main)
--- Pola dari log: client memanggil RaceService.RF.Reroll() tanpa argumen, sekitar 0.6 detik sekali.
--- Berhenti sendiri kalau race hasil reroll cocok dengan salah satu target.
--- =====================================================
--- Dibungkus fungsi sendiri: script utama sudah mendekati batas 200 variabel lokal Lua.
-;(function()
-	local mainPage = pages["Mining"]
-	local rerollTargets: { string } = {}
-	local rerollToken = 0
-	MINE.rerollText = type(SAVED.rerollTargets) == "string" and SAVED.rerollTargets or ""
-
-	local function parseTargets(txt: string)
-		table.clear(rerollTargets)
-		for part in string.gmatch(txt, "[^,;]+") do
-			local t = string.lower((string.match(part, "^%s*(.-)%s*$")))
-			if t ~= "" then table.insert(rerollTargets, t) end
-		end
-	end
-	parseTargets(MINE.rerollText)
-
-	-- ambil nama race dari nilai balikan Reroll (string, atau tabel berisi string)
-	local function raceNameFrom(v: any, depth: number?): string?
-		local d = depth or 0
-		if type(v) == "string" then return v end
-		if type(v) == "table" and d < 3 then
-			for _, k in ipairs({ "Race", "race", "NewRace", "Name", "name", "Result" }) do
-				if v[k] ~= nil then
-					local r = raceNameFrom(v[k], d + 1)
-					if r then return r end
-				end
-			end
-			for _, x in pairs(v) do
-				if type(x) == "string" then return x end
-			end
-		end
-		return nil
-	end
-
-	-- cadangan: baca race dari atribut pemain / leaderstats kalau game menyimpannya di sana
-	local function readCurrentRace(): string?
-		for _, k in ipairs({ "Race", "race" }) do
-			local a = player:GetAttribute(k)
-			if type(a) == "string" and a ~= "" then return a end
-		end
-		local ls = player:FindFirstChild("leaderstats")
-		local rv = ls and ls:FindFirstChild("Race")
-		if rv and rv:IsA("StringValue") then return rv.Value end
-		return nil
-	end
-
-	-- cocok persis (huruf besar/kecil diabaikan, teks persen di belakang nama dibuang),
-	-- supaya "Angel" tidak ikut cocok dengan "Fallen Angel" atau "Archangel"
-	local function isTarget(name: string?): boolean
-		if not name then return false end
-		local low = string.lower((string.match(name, "^%s*(.-)%s*$")))
-		low = (low:gsub("%s*%(.-%)%s*$", ""))
-		for _, t in ipairs(rerollTargets) do
-			if low == t then return true end
-		end
-		return false
-	end
-
-	local function stopReroll()
-		state.autoreroll = false
-		if switches.autoreroll then switches.autoreroll.Set(false) end
-	end
-
-	local function rerollLoop(token: number)
-		local remote = resolvePath("ReplicatedStorage.Shared.Packages.Knit.Services.RaceService.RF.Reroll")
-		if not remote then
-			toast("Remote Reroll tidak ditemukan")
-			stopReroll()
-			return
-		end
-		if #rerollTargets == 0 then
-			toast("Pilih target race dulu")
-			stopReroll()
-			return
-		end
-		if isTarget(readCurrentRace()) then
-			toast("Race saat ini sudah sesuai target")
-			stopReroll()
-			return
-		end
-		local fails, first, count = 0, true, 0
-		while state.autoreroll and token == rerollToken and not unloaded do
-			local ok, res = pcall(remote.InvokeServer, remote)
-			count += 1
-			if first then
-				first = false
-				toast("Reroll pertama: " .. typeof(res) .. (type(res) == "string" and (" \"" .. res .. "\"") or ""))
-			end
-			if not ok or res == false then
-				fails += 1
-				if fails >= 3 then
-					toast("Reroll gagal 3x berturut-turut (bahan habis / cooldown?). Berhenti.")
-					stopReroll()
-					return
-				end
-			else
-				fails = 0
-				local name = raceNameFrom(res)
-				if not name then
-					task.wait(0.15)
-					name = readCurrentRace()
-				end
-				if isTarget(name) then
-					toast("Dapat race target: " .. tostring(name) .. " (" .. count .. "x reroll)")
-					stopReroll()
-					return
-				end
-			end
-			task.wait(0.6)
-		end
-	end
-
-	-- Daftar semua race di game (urut dari yang paling langka)
-	local RACE_NONE = "__none"
-	local RACES = { "Kitsune", "Dryad", "Orc Lord", "Archangel", "Fallen Angel", "Imp", "Angel", "Demon",
-		"Minotaur", "Dragonborn", "Golem", "Felynx", "Fairy", "Dwarf", "Shadow", "Vampire",
-		"Goblin", "Undead", "Orc", "Elf", "Zombie", "Human" }
-	local raceOpts = { { id = RACE_NONE, label = "Belum ada dipilih" } }
-	local raceSelected: { [string]: boolean } = {}
-	for _, name in ipairs(RACES) do
-		local id = string.lower(name)
-		table.insert(raceOpts, { id = id, label = name })
-		if table.find(rerollTargets, id) then raceSelected[id] = true end
-	end
-
-	sectionLabel(mainPage, 30, "Race yang Dicari")
-	-- Popup konfirmasi sebelum Auto Reroll dinyalakan (supaya tidak kepencet dan menghilangkan race bagus)
-	local confirmOverlay = new("TextButton", {
-		Name = "RerollConfirm",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.4,
-		Text = "",
-		AutoButtonColor = false,
-		Visible = false,
-		ZIndex = 80,
-	}, main)
-	round(confirmOverlay, 16)
-	local confirmBox = new("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(310, 168),
-		BackgroundColor3 = T.card,
-		BorderSizePixel = 0,
-		ZIndex = 81,
-	}, confirmOverlay)
-	round(confirmBox, 12)
-	stroke(confirmBox, T.danger, 1.5, 0.2)
-	text(confirmBox, {
-		Text = "Yakin nyalakan Auto Reroll Race?",
-		Font = Enum.Font.GothamBold,
-		TextSize = 15,
-		Position = UDim2.fromOffset(16, 12),
-		Size = UDim2.new(1, -32, 0, 20),
-		ZIndex = 82,
-	})
-	text(confirmBox, {
-		Text = "Race kamu sekarang akan di-reroll dan bisa hilang (termasuk race terbaik) sampai dapat race yang dipilih.",
-		TextSize = 12,
-		TextColor3 = T.sub,
-		TextWrapped = true,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		Position = UDim2.fromOffset(16, 40),
-		Size = UDim2.new(1, -32, 0, 66),
-		ZIndex = 82,
-	})
-	local btnCancel = new("TextButton", {
-		Position = UDim2.new(0, 16, 1, -50),
-		Size = UDim2.new(0.5, -22, 0, 34),
-		BackgroundColor3 = T.accent2,
-		Text = "Batal",
-		TextColor3 = WHITE,
-		Font = Enum.Font.GothamBold,
-		TextSize = 13,
-		AutoButtonColor = false,
-		ZIndex = 82,
-	}, confirmBox)
-	round(btnCancel, 8)
-	hover(btnCancel, T.accent2)
-	local btnYes = new("TextButton", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -16, 1, -50),
-		Size = UDim2.new(0.5, -22, 0, 34),
-		BackgroundColor3 = T.danger,
-		Text = "Ya, Nyalakan",
-		TextColor3 = WHITE,
-		Font = Enum.Font.GothamBold,
-		TextSize = 13,
-		AutoButtonColor = false,
-		ZIndex = 82,
-	}, confirmBox)
-	round(btnYes, 8)
-	hover(btnYes, T.danger)
-
-	btnCancel.MouseButton1Click:Connect(function()
-		confirmOverlay.Visible = false
-	end)
-	btnYes.MouseButton1Click:Connect(function()
-		confirmOverlay.Visible = false
-		if unloaded then return end
-		state.autoreroll = true
-		if switches.autoreroll then switches.autoreroll.Set(true) end
-		refreshActive()
-		rerollToken += 1
-		task.spawn(rerollLoop, rerollToken)
-	end)
-	track(main:GetPropertyChangedSignal("Visible"):Connect(function()
-		if not main.Visible then confirmOverlay.Visible = false end
-	end))
-
-	addToggleCard(mainPage, 4, "Auto Reroll Race", "Reroll terus sampai dapat salah satu race yang dipilih, lalu berhenti sendiri. Ada konfirmasi sebelum menyala.", "autoreroll", function(on)
-		rerollToken += 1
-		if on then
-			-- belum menyala: kembalikan saklar ke OFF, tampilkan popup konfirmasi dulu
-			state.autoreroll = false
-			if switches.autoreroll then switches.autoreroll.Set(false) end
-			refreshActive()
-			confirmOverlay.Visible = true
-		else
-			confirmOverlay.Visible = false
-		end
-	end)
-	addDropdownCard(mainPage, 31, {
-		title = "Race yang Dicari (bisa pilih lebih dari satu)",
-		options = raceOpts,
-		multi = true,
-		allId = RACE_NONE,
-		selected = raceSelected,
-		onChange = function(picked)
-			table.clear(rerollTargets)
-			local names: { string } = {}
-			for id, label in pairs(picked) do
-				table.insert(rerollTargets, id)
-				table.insert(names, label)
-			end
-			table.sort(names)
-			MINE.rerollText = table.concat(names, ",")
-			saveSoon()
-		end,
-	})
-end)()
-
-local btnMineDump = makeButton(debugPage, 9, "Salin Status Batu & Swing", T.accent2, 40)
-hover(btnMineDump, T.accent2)
-btnMineDump.MouseButton1Click:Connect(dumpMineStatus)
-
--- Diagnosa isi batu: salin seluruh struktur batu terdekat (anak, atribut, nilai, teks GUI)
--- dipakai untuk mencari di mana jenis ore muncul saat batu sudah setengah dipukul.
-local function dumpRockTree()
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not hrp then toast("Karakter belum siap") return end
-	local rock = mineTarget or findNearestRock(hrp.Position, true)
-	if not rock then toast("Tidak ada batu") return end
-
-	local out: { string } = {}
-	local dist = (rock:GetPivot().Position - hrp.Position).Magnitude
-	table.insert(out, ("Batu: %s | jarak %.1f stud"):format(rock:GetFullName(), dist))
-	for k, v in pairs(rock:GetAttributes()) do
-		table.insert(out, ("attr %s = %s"):format(k, tostring(v)))
-	end
-
-	local MAXLINES = 400
-	local function walk(inst: Instance, depth: number)
-		for _, c in ipairs(inst:GetChildren()) do
-			if #out >= MAXLINES then return end
-			local line = string.rep("  ", depth) .. ("%s [%s]"):format(c.Name, c.ClassName)
-			if c:IsA("BasePart") then
-				line ..= (" T=%.2f size=(%.1f,%.1f,%.1f) color=#%s mat=%s"):format(
-					c.Transparency, c.Size.X, c.Size.Y, c.Size.Z, c.Color:ToHex(), c.Material.Name)
-			elseif c:IsA("ValueBase") then
-				line ..= " Value=" .. tostring((c :: any).Value)
-			elseif c:IsA("TextLabel") or c:IsA("TextButton") or c:IsA("TextBox") then
-				line ..= " Text=" .. tostring((c :: any).Text)
-			elseif c:IsA("BillboardGui") or c:IsA("SurfaceGui") then
-				line ..= " Enabled=" .. tostring((c :: any).Enabled)
-			elseif c:IsA("ParticleEmitter") then
-				line ..= " Enabled=" .. tostring(c.Enabled)
-			end
-			for k, v in pairs(c:GetAttributes()) do
-				line ..= (" {%s=%s}"):format(k, tostring(v))
-			end
-			table.insert(out, line)
-			walk(c, depth + 1)
-		end
-	end
-	walk(rock, 1)
-	if #out >= MAXLINES then table.insert(out, "... (dipotong di " .. MAXLINES .. " baris)") end
-	exportText("IsiBatu", out)
-end
-
-local btnRockTree = makeButton(debugPage, 11, "Salin Isi Batu (struktur lengkap)", T.accent, 40)
-hover(btnRockTree, T.accent)
-btnRockTree.MouseButton1Click:Connect(dumpRockTree)
-
-end -- akhir blok Auto Mine
-
--- ---------- Perekam Efek Batu (cari titik putih / weak-point) ----------
--- Merekam: objek/efek/GUI baru di dekat karakter + perubahan Color/Material/Transparency/Size
--- pada part batu terdekat + perubahan atribut batu.
-local fxOn = false
-local fxConns: { RBXScriptConnection } = {}
-local fxRecs: { any } = {}
-local fxSeen: { [string]: any } = {}
-local fxT0 = 0
-local FX_MAX = 250
-
-local function fxInteresting(inst: any): boolean
-	return inst:IsA("BasePart") or inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail")
-		or inst:IsA("Highlight") or inst:IsA("Light") or inst:IsA("BillboardGui") or inst:IsA("SurfaceGui")
-		or inst:IsA("GuiObject") or inst:IsA("Decal") or inst:IsA("Texture")
-end
-
-local function fxDescribe(inst: any): string
-	local s = inst.ClassName .. " | " .. inst:GetFullName()
-	if inst:IsA("BasePart") then
-		s ..= (" | pos=(%.1f,%.1f,%.1f) size=(%.1f,%.1f,%.1f) color=#%s T=%.2f mat=%s"):format(
-			inst.Position.X, inst.Position.Y, inst.Position.Z,
-			inst.Size.X, inst.Size.Y, inst.Size.Z,
-			inst.Color:ToHex(), inst.Transparency, inst.Material.Name)
-	elseif inst:IsA("ParticleEmitter") then
-		s ..= " | enabled=" .. tostring(inst.Enabled) .. " tex=" .. tostring(inst.Texture)
-	elseif inst:IsA("Highlight") then
-		s ..= " | fill=#" .. inst.FillColor:ToHex() .. " outline=#" .. inst.OutlineColor:ToHex()
-	elseif inst:IsA("Light") then
-		s ..= " | color=#" .. inst.Color:ToHex() .. " brightness=" .. tostring(inst.Brightness)
-	elseif inst:IsA("ImageLabel") or inst:IsA("ImageButton") then
-		s ..= " | image=" .. tostring(inst.Image) .. " size=" .. tostring(inst.AbsoluteSize) .. " pos=" .. tostring(inst.AbsolutePosition)
-	elseif inst:IsA("GuiObject") then
-		s ..= " | size=" .. tostring(inst.AbsoluteSize) .. " visible=" .. tostring(inst.Visible)
-	elseif inst:IsA("Decal") or inst:IsA("Texture") then
-		s ..= " | tex=" .. tostring(inst.Texture)
-	end
-	return s
-end
-
-local function fxAdd(tag: string, txt: string, key: string)
-	local k = tag .. "|" .. key
-	local rec = fxSeen[k]
-	if rec then
-		rec.n += 1
-		return
-	end
-	if #fxRecs >= FX_MAX then return end
-	rec = { t = os.clock() - fxT0, tag = tag, text = txt, n = 1 }
-	fxSeen[k] = rec
-	table.insert(fxRecs, rec)
-end
-
-local function fxNearPlayer(inst: any, radius: number): boolean
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: any
-	if not hrp then return true end
-	local part: any = inst:IsA("BasePart") and inst or inst:FindFirstAncestorWhichIsA("BasePart")
-	if part then
-		return (part.Position - hrp.Position).Magnitude <= radius
-	end
-	local model = inst:FindFirstAncestorWhichIsA("Model")
-	if model then
-		return (model:GetPivot().Position - hrp.Position).Magnitude <= radius
-	end
-	return true
-end
-
-local function fxStop(doExport: boolean)
-	fxOn = false
-	for _, c in ipairs(fxConns) do
-		c:Disconnect()
-	end
-	table.clear(fxConns)
-	if doExport then
-		if #fxRecs == 0 then
-			toast("Tidak ada perubahan terekam")
-		else
-			local out = {}
-			for _, r in ipairs(fxRecs) do
-				table.insert(out, ("[%.1fs] %s x%d | %s"):format(r.t, r.tag, r.n, r.text))
-			end
-			exportText("EfekBatu", out)
-		end
-	end
-	table.clear(fxRecs)
-	table.clear(fxSeen)
-end
-
-local FX_PROPS = {
-	Transparency = true, Color = true, Material = true, Size = true,
-	Enabled = true, Visible = true, Brightness = true, Texture = true, Image = true,
-	ImageTransparency = true, BackgroundTransparency = true, ImageColor3 = true,
-	BackgroundColor3 = true, FillTransparency = true, OutlineTransparency = true, Rate = true,
-}
-local fxWatched = 0
-local FX_WATCH_MAX = 2500
-
--- pantau perubahan properti penting pada satu instance (termasuk objek lama yang hanya di-ON/OFF-kan)
-local function fxWatch(inst: any)
-	if fxWatched >= FX_WATCH_MAX then return end
-	fxWatched += 1
-	table.insert(fxConns, inst.Changed:Connect(function(prop)
-		if not fxOn or not FX_PROPS[prop] then return end
-		local okv, v = pcall(function() return inst[prop] end)
-		local val = tostring(okv and v)
-		local path = inst:GetFullName() .. "." .. prop
-		fxAdd("PROP", ("%s [%s] = %s"):format(path, inst.ClassName, val), path .. "=" .. val)
-	end))
-end
-
-local function fxIsEffectClass(inst: any): boolean
-	return inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") or inst:IsA("Highlight")
-		or inst:IsA("Light") or inst:IsA("Decal") or inst:IsA("Texture") or inst:IsA("BillboardGui")
-		or inst:IsA("SurfaceGui") or inst:IsA("Fire") or inst:IsA("Sparkles") or inst:IsA("Smoke")
-end
-
-local function fxStart()
-	fxStop(false)
-	fxOn = true
-	fxT0 = os.clock()
-	fxWatched = 0
-
-	-- objek/efek baru di dekat karakter
-	table.insert(fxConns, workspace.DescendantAdded:Connect(function(inst)
-		if not fxOn or not fxInteresting(inst) then return end
-		task.defer(function()
-			if not fxOn or not inst.Parent then return end
-			local char = player.Character
-			if char and inst:IsDescendantOf(char) then return end
-			if not fxNearPlayer(inst, 60) then return end
-			local ok, s = pcall(fxDescribe, inst)
-			fxAdd("ADD", ok and s or inst.ClassName, inst.ClassName .. "|" .. inst:GetFullName())
-			fxWatch(inst)
-		end)
-	end))
-
-	-- GUI baru (titik putih bisa berupa UI)
-	table.insert(fxConns, playerGui.DescendantAdded:Connect(function(inst)
-		if not fxOn or not inst:IsA("GuiObject") or inst:IsDescendantOf(gui) then return end
-		task.defer(function()
-			if not fxOn or not inst.Parent then return end
-			local ok, s = pcall(fxDescribe, inst)
-			fxAdd("GUI", ok and s or inst.ClassName, inst.ClassName .. "|" .. inst:GetFullName())
-			fxWatch(inst)
-		end)
-	end))
-
-	local char = player.Character
-	local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local nWatchRock, nWatchFx, nWatchGui = 0, 0, 0
-
-	-- 1) seluruh isi batu terdekat + induknya (SpawnLocation): semua properti penting
-	local rock = hrp and findNearestRock(hrp.Position, true)
-	if rock then
-		local holder: Instance = rock.Parent or rock
-		fxWatch(holder)
-		for _, d in ipairs(holder:GetDescendants()) do
-			fxWatch(d)
-			nWatchRock += 1
-		end
-		table.insert(fxConns, rock.AttributeChanged:Connect(function(name)
-			if fxOn then
-				local val = tostring(rock:GetAttribute(name))
-				fxAdd("ATTR", rock:GetFullName() .. " @" .. name .. " = " .. val, name .. "=" .. val)
-			end
-		end))
-	end
-
-	-- 2) efek yang sudah ada di dekat karakter (partikel, highlight, cahaya, dll) yang bisa di-ON/OFF
-	if hrp then
-		for _, d in ipairs(workspace:GetDescendants()) do
-			if fxIsEffectClass(d) and not (char and d:IsDescendantOf(char)) and fxNearPlayer(d, 60) then
-				fxWatch(d)
-				nWatchFx += 1
-			end
-		end
-	end
-
-	-- 3) UI yang sudah ada (objek lama yang hanya diubah Visible/transparansinya)
-	for _, d in ipairs(playerGui:GetDescendants()) do
-		if d:IsA("GuiObject") and not d:IsDescendantOf(gui) then
-			fxWatch(d)
-			nWatchGui += 1
-		end
-	end
-
-	toast(("Merekam: batu %d, efek %d, UI %d"):format(nWatchRock, nWatchFx, nWatchGui))
-end
-
-addToggleCard(debugPage, 10, "Perekam Efek Batu", "ON, pukul batu sampai titik putih muncul, lalu OFF: hasil otomatis tersalin.", "fxrec", function(on)
-	if on then
-		fxStart()
-	else
-		fxStop(true)
-	end
-end)
-
--- "Matikan Semua" / Unload: dipanggil dari disableAllFeatures() dan unload() di kerangka utama
-settings.forgeDisable = function()
-	mineToken += 1
-	spyOn = false
-	fxStop(false)
-end
-settings.forgeShutdown = function()
-	mineToken += 1
-	spyOn = false
-	spyWatchTools(false)
-	fxStop(false)
-end
--- =====================================================
-
--- =====================================================
--- AUTO FORGING (halaman Mini Game)
--- Urutan & isi data diambil dari LOG FORGE MANUAL (Remote Logger), bukan dari tebakan:
---   Melt {ItemType, Ores, FastForge=false} -> Pour {ClientTime} -> Hammer {ClientTime} -> Water {ClientTime} -> Showcase {}
--- Tiap tahap dikirim SATU kali. "Showcase" adalah langkah penutup (tidak ada di script lama -> itulah yang bikin ending nyangkut).
--- Jeda & ClientTime meniru log script lain yang berhasil: Melt, +0,1s Pour, +0,1s Hammer, +6,1s Water (ClientTime = Pour - 1,83s), +14,2s Showcase.
--- Setelah Showcase: tunggu EndScreen, tekan Accept (AUTO_ACCEPT), pastikan EndScreen tertutup; keadaan UI dicatat di jejak.
--- Berhenti sendiri kalau server menolak 3x berturut-turut / ore habis. Semua langkah punya batas waktu, tidak ada loop tanpa ujung.
--- =====================================================
-;(function()
-	local MG = pages["Mini Game"]
-	if not MG then return end
-
-	local REMOTE_PATH = "ReplicatedStorage.Shared.Packages.Knit.Services.ForgeService.RF.ChangeSequence"
-	local ITEM_TYPE = "Weapon"       -- ganti ke "Armor" kalau mau forge armor
-	-- Jeda & isi ClientTime DISALIN dari Remote Logger script lain yang berhasil forging sampai selesai:
-	--   Melt -> (+0,1s) Pour -> (+0,1s) Hammer -> (+6,1s) Water -> (+14,2s) Showcase
-	--   Pour/Hammer: ClientTime = waktu saat dikirim. Water: ClientTime LEBIH LAMA ~1,83 dtk dari ClientTime Pour (bukan waktu sekarang).
-	local TIMING = { melt = 0.1, pour = 0.1, hammer = 6.1, water = 14.2 } -- detik setelah tahap itu dikirim
-	local WATER_CT_BACK = 1.83       -- Water.ClientTime = Pour.ClientTime - WATER_CT_BACK (dari 2 log: 1,829 dan 1,830)
-	local HAMMER_CT_AFTER = 0.125    -- Hammer.ClientTime = Pour.ClientTime + ini (dari 2 log: 0,120 dan 0,129)
-	local CYCLE_GAP = 1.5            -- jeda antar forge
-
-	local forgeToken = 0
-	local lastFail = ""
-	local trace: { string } = {}
-	local oresText: string = (type(SAVED.forgeOres) == "string" and SAVED.forgeOres ~= "") and SAVED.forgeOres or "Cardboardite=5"
-
-	local function parseOres(s: string): { [string]: number }
-		local out: { [string]: number } = {}
-		for part in string.gmatch(s, "[^,;]+") do
-			local name, n = string.match(part, "^%s*(.-)%s*=%s*(%d+)%s*$")
-			if name and name ~= "" then out[name] = tonumber(n) or 1 end
-		end
-		return out
-	end
-
-	-- waktu klien: satu sumber saja, dijamin naik terus
-	local lastT = 0
-	local function clientTime(): number
-		local ok, t = pcall(function() return workspace:GetServerTimeNow() end)
-		local v = (ok and type(t) == "number") and t or os.time()
-		if v <= lastT then v = lastT + 0.001 end
-		lastT = v
-		return v
-	end
-
-	local function stopForge(msg: string?)
-		forgeToken += 1
-		state.autoforge = false
-		if switches.autoforge then switches.autoforge.Set(false) end
-		refreshActive()
-		if msg then toast(msg) end
-	end
-
-	local function alive(token: number): boolean
-		return state.autoforge == true and token == forgeToken and not unloaded
-	end
-
-	-- tunggu `sec` detik, tapi putus kalau dimatikan di tengah jalan
-	local function waitAlive(token: number, sec: number): boolean
-		local t0 = os.clock()
-		while os.clock() - t0 < sec do
-			if not alive(token) then return false end
-			task.wait(0.05)
-		end
-		return alive(token)
-	end
-
-	-- ===== PENUTUP FORGE (tambahan): tunggu EndScreen, lalu tekan Accept =====
-	local AUTO_ACCEPT = true          -- true: setelah Showcase script menunggu EndScreen & menekan tombol Accept
-	local END_APPEAR_MAX = 20         -- detik: batas menunggu EndScreen muncul setelah Showcase
-	local ACCEPT_DELAY_DEFAULT = 10.5 -- detik: dipakai kalau atribut WaitTime tombol Accept tidak terbaca
-	local ACCEPT_TRIES = 3            -- berapa kali mencoba menekan Accept
-
-	local VIM = nil
-	pcall(function() VIM = game:GetService("VirtualInputManager") end)
-
-	local function note(msg)
-		if #trace < 14 then table.insert(trace, msg) end
-	end
-
-	-- sama dengan pola shown() di blok Rekam Minigame: GuiObject & ancestor Visible, LayerCollector Enabled
-	local function isShown(inst)
-		if not inst then return false end
-		local cur = inst
-		while cur and cur ~= playerGui do
-			if cur:IsA("GuiObject") and not cur.Visible then return false end
-			if cur:IsA("LayerCollector") then return cur.Enabled end
-			cur = cur.Parent
-		end
-		return false
-	end
-
-	local function forgeGui()
-		return playerGui:FindFirstChild("Forge")
-	end
-
-	local function endRoot()
-		local fg = forgeGui()
-		return fg and fg:FindFirstChild("EndScreen") or nil
-	end
-
-	local function endShown()
-		local root = endRoot()
-		if not root then return false end
-		return isShown(root:FindFirstChild("Stats") or root)
-	end
-
-	-- ringkasan keadaan UI untuk diagnosa (1 = tampil, 0 = tersembunyi, - = tidak ada)
-	local function uiState()
-		local fg = forgeGui()
-		if not fg then return "Forge=-" end
-		local function f(name)
-			local o = fg:FindFirstChild(name)
-			return o and (isShown(o) and "1" or "0") or "-"
-		end
-		local root = endRoot()
-		local e = "-"
-		if root then e = endShown() and "1" or "0" end
-		return "Melt=" .. f("MeltMinigame") .. " Pour=" .. f("PourMinigame") .. " Hammer=" .. f("HammerMinigame") .. " End=" .. e
-	end
-
-	local function clickGui(obj)
-		if not (VIM and obj and obj:IsA("GuiObject")) then return false end
-		local pos = obj.AbsolutePosition + obj.AbsoluteSize / 2
-		local inset = Vector2.new(0, 0)
-		local sg = obj:FindFirstAncestorOfClass("ScreenGui")
-		if sg and not sg.IgnoreGuiInset then
-			local okI, v = pcall(function() return game:GetService("GuiService"):GetGuiInset() end)
-			if okI and typeof(v) == "Vector2" then inset = v end
-		end
-		local x, y = pos.X + inset.X, pos.Y + inset.Y
-		return pcall(function()
-			VIM:SendMouseMoveEvent(x, y, game)
-			task.wait(0.05)
-			VIM:SendMouseButtonEvent(x, y, 0, true, game, 1)
-			task.wait(0.06)
-			VIM:SendMouseButtonEvent(x, y, 0, false, game, 1)
-		end)
-	end
-
-	-- ubah balasan server (tabel) jadi teks pendek supaya isinya terbaca di console
-	local function dump(v: any, depth: number?): string
-		depth = depth or 0
-		if type(v) ~= "table" then return tostring(v) end
-		if depth >= 2 then return "{...}" end
-		local parts: { string } = {}
-		local n = 0
-		for k, x in pairs(v) do
-			n += 1
-			if n > 12 then table.insert(parts, "...") break end
-			table.insert(parts, tostring(k) .. "=" .. dump(x, depth + 1))
-		end
-		return "{" .. table.concat(parts, ", ") .. "}"
-	end
-
-	local function send(remote: any, step: string, payload: any): (boolean, any)
-		local ok, res, extra = pcall(remote.InvokeServer, remote, step, payload)
-		local line = step .. "=" .. (ok and (typeof(res) .. ":" .. dump(res) .. (extra ~= nil and (" | " .. dump(extra)) or "")) or ("ERR " .. tostring(res))) .. " {" .. uiState() .. "}"
-		if #trace < 14 then table.insert(trace, line) end
-		-- tampil LANGSUNG di console (F9) tiap tahap, tidak menunggu satu siklus selesai
-		print("[AutoForge] " .. line)
-		if not ok then lastFail = step .. " error: " .. tostring(res) return false, res end
-		if res == false then lastFail = step .. " ditolak server" return false, res end
-		return true, res
-	end
-
-	-- setelah Showcase: tunggu EndScreen tampil, tunggu tombol Accept siap, tekan, pastikan EndScreen tertutup.
-	-- true = selesai (atau EndScreen memang tidak muncul), false = macet di EndScreen
-	local function finishEnding(token)
-		local t0 = os.clock()
-		while not endShown() do
-			if not alive(token) then return true end
-			if os.clock() - t0 > END_APPEAR_MAX then
-				note("EndScreen tidak muncul dalam " .. END_APPEAR_MAX .. " dtk, lanjut {" .. uiState() .. "}")
-				return true
-			end
-			task.wait(0.1)
-		end
-		local shownAt = os.clock()
-		note("EndScreen tampil +" .. string.format("%.1f", shownAt - t0) .. "s")
-
-		local function findBtn()
-			local root = endRoot()
-			return root and root:FindFirstChild("AcceptButton", true) or nil
-		end
-
-		local btn = findBtn()
-		local delay = ACCEPT_DELAY_DEFAULT
-		if btn then
-			local w = btn:GetAttribute("WaitTime")
-			if type(w) == "number" then delay = w end
-		end
-
-		while true do
-			if not alive(token) then return true end
-			if not endShown() then return true end -- sudah tertutup sendiri
-			btn = findBtn()
-			local elapsed = os.clock() - shownAt
-			if btn and btn:IsA("GuiObject") and isShown(btn) then
-				local sizeOk = btn.AbsoluteSize.X >= 100
-				if (sizeOk and elapsed >= delay) or elapsed >= delay + 4 then break end
-			end
-			if elapsed > delay + 15 then
-				note("tombol Accept tidak siap, lanjut")
-				return true
-			end
-			task.wait(0.2)
-		end
-
-		for attempt = 1, ACCEPT_TRIES do
-			if not alive(token) then return true end
-			if not endShown() then return true end
-			btn = findBtn()
-			local clicked = clickGui(btn)
-			note("Accept#" .. attempt .. (clicked and " diklik" or " GAGAL klik"))
-			local c0 = os.clock()
-			while os.clock() - c0 < 4 do
-				if not alive(token) then return true end
-				if not endShown() then return true end
-				task.wait(0.1)
-			end
-		end
-		if endShown() then
-			lastFail = "EndScreen tidak tertutup setelah Accept"
-			return false
-		end
-		return true
-	end
-
-	-- satu forge penuh. true = lanjut/selesai, false = ditolak server
-	local function runOnce(remote: any, token: number): boolean
-		local ores = parseOres(oresText)
-		if next(ores) == nil then
-			lastFail = "ore belum diisi"
-			toast("Isi ore dulu, contoh: Cardboardite=5")
-			return false
-		end
-
-		if not send(remote, "Melt", { ItemType = ITEM_TYPE, Ores = ores, FastForge = false }) then return false end
-		if not waitAlive(token, TIMING.melt) then return true end
-
-		-- Isi payload sama persis dengan log: Pour membawa InContact=true, dan SEMUA tahap membawa FastForge=false
-		local pourCT = clientTime()
-		if not send(remote, "Pour", { ClientTime = pourCT, InContact = true, FastForge = false }) then return false end
-		if not waitAlive(token, TIMING.pour) then return true end
-
-		if not send(remote, "Hammer", { ClientTime = pourCT + HAMMER_CT_AFTER, FastForge = false }) then return false end
-		if not waitAlive(token, TIMING.hammer) then return true end
-
-		if not send(remote, "Water", { ClientTime = pourCT - WATER_CT_BACK, FastForge = false }) then return false end
-		if not waitAlive(token, TIMING.water) then return true end
-
-		if not send(remote, "Showcase", { FastForge = false }) then return false end
-		if AUTO_ACCEPT then return finishEnding(token) end
-		return true
-	end
-
-	local function forgeLoop(token: number)
-		print("[AutoForge] mulai. ore=" .. oresText .. " item=" .. ITEM_TYPE)
-		local remote = resolvePath(REMOTE_PATH)
-		if not remote then
-			print("[AutoForge] remote tidak ditemukan: " .. REMOTE_PATH)
-			stopForge("Remote ForgeService.ChangeSequence tidak ditemukan")
-			return
-		end
-		print("[AutoForge] remote ketemu: " .. remote.ClassName .. " " .. remote:GetFullName())
-		local fails, done = 0, 0
-		while alive(token) do
-			table.clear(trace)
-			local ok = runOnce(remote, token)
-			if (done == 0 and fails == 0) or not ok then
-				local msg = "[AutoForge] hasil server: " .. table.concat(trace, " | ")
-				print(msg)
-				toast(msg)
-			end
-			if not alive(token) then return end
-			if ok then
-				fails = 0
-				done += 1
-				toast("Auto Forging: selesai " .. done .. "x")
-			else
-				fails += 1
-				toast("Auto Forging gagal (" .. fails .. "/3): " .. lastFail)
-				if fails >= 3 then
-					stopForge("Auto Forging berhenti. Terakhir: " .. lastFail)
-					return
-				end
-			end
-			if not waitAlive(token, CYCLE_GAP) then return end
-		end
-	end
-
-	addToggleCard(MG, 3, "Auto Forging", "Melt, Pour, Hammer, Water, Showcase otomatis (sekitar 21 dtk per forge, urutan & waktu meniru script yang berhasil). Berhenti sendiri kalau ore habis atau ditolak server.", "autoforge", function(on)
-		forgeToken += 1
-		if on then task.spawn(forgeLoop, forgeToken) end
-	end)
-
-	local oreInput = addInputCard(MG, 4, "Ore Auto Forging", "Nama=jumlah, pisah koma. Contoh: Cardboardite=5", "Simpan", function(q)
-		if q == "" then q = "Cardboardite=5" end
-		if next(parseOres(q)) == nil then
-			toast("Format salah. Contoh: Cardboardite=5")
-			return
-		end
-		oresText = q
-		saveSoon()
-		toast("Ore forging: " .. q)
-	end)
-	oreInput.Text = oresText
-
-	-- simpan ore bersama data Forge lainnya
-	local prevExtra = saveExtra
-	saveExtra = function()
-		local t = prevExtra()
-		t.forgeOres = oresText
-		return t
-	end
-
-	-- Matikan Semua / Unload
-	local prevDisable, prevShutdown = settings.forgeDisable, settings.forgeShutdown
-	settings.forgeDisable = function()
-		forgeToken += 1
-		if prevDisable then prevDisable() end
-	end
-	settings.forgeShutdown = function()
-		forgeToken += 1
-		if prevShutdown then prevShutdown() end
-	end
-end)()
-
-saveReady = true   -- seluruh UI sudah dibuat: mulai simpan perubahan
-
-end)() -- akhir blok FORGE
 
 -- =====================================================
 -- PENYIMPANAN FILE LOKAL (writefile/readfile)
@@ -19278,7 +16141,6 @@ local function buildScan()
 	local function consider(inst: Instance)
 		if R.objs[inst] or R.nObjs >= CFG.maxObjs or not R.rec then return end
 		if not inst:IsA("GuiObject") or V2.own(inst) then return end
-		if settings.forgeOk and (inst:FindFirstAncestor("OreSelect") or inst:FindFirstAncestor("Extra")) and inst:IsDescendantOf(playerGui) then return end
 		local cls = inst.ClassName
 		if cls == "ScrollingFrame" or cls == "ViewportFrame" then return end
 		local i: any = inst
@@ -19426,10 +16288,6 @@ local function buildScan()
 	local function stopRec() end -- diisi di bawah (butuh buildMini)
 	local function hookValue(inst: Instance)
 		if not inst:IsA("ValueBase") or V2.held[inst] or R.nValueHooks>=450 then return end
-		if settings.forgeOk then
-			-- The Forge: ratusan nilai aset/dialog menghabiskan jatah detail rekaman, bukan data minigame
-			if not string.find(inst:GetFullName(), "Forge", 1, true) then return end
-		end
 		V2.held[inst]=true
 		R.nValueHooks+=1
 		local ok,value=pcall(function() return (inst :: any).Value end)
@@ -19544,7 +16402,7 @@ local function buildScan()
 		addConn(workspace.DescendantAdded:Connect(function(d)
 			if d:IsA("ProximityPrompt") then R.prompts[d] = true end
 			hookValue(d)
-			if d:IsA("GuiObject") and not settings.forgeOk then task.defer(function() if R.rec then consider(d) end end) end
+			if d:IsA("GuiObject") then task.defer(function() if R.rec then consider(d) end end) end
 		end))
 		local function pname(pr: ProximityPrompt): string
 			local m = pr:FindFirstAncestorOfClass("Model")
@@ -19608,32 +16466,13 @@ local function buildScan()
 			for _, sg in ipairs(playerGui:GetChildren()) do
 				if R.rec then connectVis(sg) end
 			end
-			if settings.forgeOk and R.rec then
-				-- tahap Forge: STATUS awal + TAMPIL/SEMBUNYI tiap kali tahap berganti
-				local function watchStage(ch: Instance)
-					if not (ch:IsA("GuiObject") and string.find(ch.Name, "Minigame", 1, true)) then return end
-					connectVis(ch)
-					addEvent(shown(ch) and "TAMPIL" or "SEMBUNYI", relPath(ch) .. " (status awal)", "forge-awal:" .. ch.Name)
-				end
-				local fg = playerGui:FindFirstChild("Forge")
-				if fg then
-					for _, ch in ipairs(fg:GetChildren()) do watchStage(ch) end
-					addConn(fg.ChildAdded:Connect(function(ch) task.defer(function() if R.rec then watchStage(ch) end end) end))
-				end
-				addConn(playerGui.ChildAdded:Connect(function(ch)
-					if R.rec and ch.Name == "Forge" then
-						for _, c2 in ipairs(ch:GetChildren()) do watchStage(c2) end
-						addConn(ch.ChildAdded:Connect(function(c3) task.defer(function() if R.rec then watchStage(c3) end end) end))
-					end
-				end))
-			end
 		end)
 		task.spawn(function()
 			for _, d in ipairs(workspace:GetDescendants()) do
 				if not R.rec then return end
 				if d:IsA("ProximityPrompt") then R.prompts[d] = true end
 				hookValue(d)
-				if d:IsA("GuiObject") and not settings.forgeOk then consider(d) end -- SurfaceGui/BillboardGui minigames in the 3D world (dilewati di The Forge: isinya papan nama, bukan minigame)
+				if d:IsA("GuiObject") then consider(d) end -- SurfaceGui/BillboardGui minigames in the 3D world
 				maybeYield()
 			end
 		end)
@@ -20196,7 +17035,7 @@ local function buildScan()
 	-- =================================================================================
 	-- C) UI  (bagian Scan di tab "Mini Game")
 	-- =================================================================================
-	local page = pages["Mini Game"] -- Scan digabung ke tab Mini Game; LayoutOrder 100+ supaya di bawah Auto Cut
+	local page = pages["Mini Game"] -- Scan digabung ke tab Mini Game; LayoutOrder 100+ supaya di bawah kartu lain
 	local RARITY: any = { report = "", busy = false }
 
 	-- ---- Scan Rarity ----
@@ -20995,9 +17834,6 @@ track(UIS.InputBegan:Connect(function(input, processed)
 				-- batal
 			elseif input.KeyCode == Enum.KeyCode.Backspace and info.allowClear then
 				settings[info.name] = nil
-			elseif info.name == "autoCutKey" and input.KeyCode == Enum.KeyCode.Space then
-				-- Auto Cut sendiri menekan Space; kalau Space jadi keybind-nya, tiap potongan akan mematikannya
-				toast("Space dipakai Auto Cut untuk memotong, pilih tombol lain")
 			else
 				local owner = keyConflictUI.find(info.name, input.KeyCode)
 				if owner then
@@ -21033,9 +17869,6 @@ track(UIS.InputBegan:Connect(function(input, processed)
 		cycleWaypoint()
 	elseif kc == settings.followKey then
 		follow.toggle()
-	elseif kc == settings.autoCutKey and settings.miniGameOk then
-		setFeature("autoCut", not state.autoCut)
-		toast(state.autoCut and "Auto Cut: ON" or "Auto Cut: OFF")
 	elseif kc == settings.recordMiniKey then
 		setFeature("scanRec", not state.scanRec)
 		toast(state.scanRec and "Rekam Minigame: ON" or "Rekam Minigame: OFF")
@@ -21048,6 +17881,8 @@ track(UIS.InputBegan:Connect(function(input, processed)
 		setFeature("reelRec", not state.reelRec) -- toast ditampilkan oleh Rekam Reel sendiri
 	elseif kc == settings.autoReelKey and settings.reelOk then
 		setFeature("autoReel", not state.autoReel) -- toast ditampilkan oleh Auto Reel sendiri
+	elseif kc == settings.bossKey and settings.reelOk then
+		if settings.bossToggle then settings.bossToggle() end -- toast ditampilkan oleh kartu Mode Bos
 	end
 end))
 
@@ -21278,7 +18113,6 @@ local function unload()
 	unloaded = true
 
 	if settings.scanShutdown then pcall(settings.scanShutdown) end
-	if settings.forgeShutdown then pcall(settings.forgeShutdown) end -- Forge: lepas logger, perekam, loop
 	disableAllFeatures()
 	destroyPlatform()
 	clearEsp()
