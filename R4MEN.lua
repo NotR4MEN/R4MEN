@@ -169,6 +169,7 @@ if settings.reelOk then
 	settings.reelRecKey = Enum.KeyCode.F8 -- Rekam Reel ON / OFF (bisa diganti di Settings; berguna saat mouse terkunci di bawah air)
 	settings.autoReelKey = Enum.KeyCode.F10 -- Auto Reel ON / OFF (bisa diganti di Settings)
 end
+settings.scanNearKey = Enum.KeyCode.F4 -- [PATCH] Debug: Scan sekitar karakter (radius 100 / isi kotak radius), hasil otomatis tersalin ke clipboard. Semua game, bisa diganti di Settings
 
 -- =====================================================
 -- PENYIMPANAN TERPUSAT (path seragam, cadangan .bak, flush paksa)
@@ -3391,10 +3392,24 @@ do
 		return false
 	end
 
+	-- [PATCH] IKAN: model langsung di dalam Workspace.Fish (tanpa Humanoid/AnimationController, jadi tidak tertangkap scan NPC biasa).
+	-- Tiap jenis ikan = satu grup (kategori Hewan). Kalau game punya folder ikan lain, tambahkan namanya di N.fishFolders.
+	N.fishFolders = { "Fish" }
+	N.isFish = function(inst: Instance): boolean
+		if not inst:IsA("Model") then return false end
+		local p = inst.Parent
+		if not p or p.Parent ~= workspace then return false end
+		for _, n in ipairs(N.fishFolders) do
+			if p.Name == n then return true end
+		end
+		return false
+	end
+
 	N.addStone = function(inst: Instance, tries: number)
 		if N.byModel[inst] then return end
 		if not (inst:IsA("Model") or inst:IsA("BasePart")) then return end
-		if not N.isStone(inst.Name) then return end
+		local isFishInst = N.isFish(inst)
+		if not isFishInst and not N.isStone(inst.Name) then return end
 		if not inst:IsDescendantOf(workspace) then return end
 		-- part di dalam model yang namanya juga batu: biarkan modelnya yang dicatat (anti-duplikat)
 		local par = inst.Parent
@@ -3418,11 +3433,11 @@ do
 		local name = inst.Name
 		local g = N.groups[name]
 		if not g then
-			g = { name = name, lower = string.lower(name), list = {}, cat = "Part" }
+			g = { name = name, lower = string.lower(name), list = {}, cat = isFishInst and "Hewan" or "Part" }
 			N.groups[name] = g
 			N.orderDirty = true
 		end
-		local e: any = { model = inst, root = root, name = name, stone = true }
+		local e: any = { model = inst, root = root, name = name, stone = true, fish = isFishInst or nil }
 		g.list[#g.list + 1] = e
 		e.gi = #g.list
 		N.byModel[inst] = e
@@ -4603,7 +4618,15 @@ do
 		local drop: { any } = {}
 		local readd: { any } = {}
 		for m, e in pairs(N.byModel) do
-			if not e.stone then
+			if e.fish then -- [PATCH] ikan: cari part root baru bila yang lama hilang
+				local r = e.root
+				if not m:IsDescendantOf(workspace) then
+					drop[#drop + 1] = e
+				elseif not r or not r.Parent or not r:IsDescendantOf(m) then
+					local nr = npcRootOf(m :: Model)
+					if nr then e.root = nr end
+				end
+			elseif not e.stone then
 				if not m:IsDescendantOf(workspace) then
 					drop[#drop + 1] = e
 				elseif m.Name ~= e.name then
@@ -4648,6 +4671,8 @@ do
 					if m and m:IsA("Model") and not N.byModel[m] and npcRootOf(m :: Model) then
 						npcAdd(inst, 0)
 					end
+				elseif inst:IsA("Model") and not N.byModel[inst] and N.isFish(inst) then
+					N.addStone(inst, 0) -- [PATCH] ikan
 				end
 				if i % 400 == 0 and os.clock() - t0 > 0.004 then
 					RunService.Heartbeat:Wait()
@@ -8885,7 +8910,7 @@ end
 local keyConflictUI: any = {
 	open = false,
 	titles = {},
-	order = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey" },
+	order = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey", "scanNearKey" },
 }
 do
 	local ui = keyConflictUI
@@ -9079,6 +9104,7 @@ if settings.reelOk then
 	addKeyRow(13, "Rekam Reel: ON / OFF", "Mulai atau hentikan Rekam Reel tanpa menggerakkan mouse ke panel (bawaan F8). Backspace untuk mengosongkan.", "reelRecKey", true)
 	addKeyRow(14, "Auto Reel: ON / OFF", "Nyalakan atau matikan Auto Reel (bawaan F10). Backspace untuk mengosongkan.", "autoReelKey", true)
 end
+addKeyRow(15, "Scan Sekitar Karakter (Debug)", "Scan objek di sekitar karakter tanpa mouse (berguna saat berenang). Hasil otomatis tersalin ke clipboard (bawaan F4). Radius = isi kotak di tab Debug, kosong = 100. Backspace untuk mengosongkan.", "scanNearKey", true)
 refreshKeyUI()
 
 local sizeCard = makeCard(settingsPage, 78, 12)
@@ -9182,7 +9208,7 @@ text(settingsPage, {
 -- =====================================================
 do
 local MAX_SLOTS = 10
-local KEY_NAMES = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey" }
+local KEY_NAMES = { "toggleKey", "saveKey", "tpKey", "cycleKey", "floatUpKey", "floatDownKey", "followKey", "recordMiniKey", "ngamenKey", "ngamenRecKey", "reelRecKey", "autoReelKey", "scanNearKey" }
 
 local slots: { { name: string, data: any } } = {}
 local remote: RemoteFunction? = nil
@@ -15138,6 +15164,11 @@ sectionLabel(debugPage, 0, "Scan data game")
 local scanNearInput = addInputCard(debugPage, 1, "Scan sekitar karakter", "Radius (default 60)", "Scan", function(q)
 	scanNearby(q)
 end)
+-- [PATCH] dipanggil keybind (settings.scanNearKey): radius dari kotak bila diisi angka, kalau kosong 100
+settings.scanNearRun = function()
+	local r = tonumber(scanNearInput.Text)
+	scanNearby(tostring((r and r > 0) and r or 100))
+end
 
 addInputCard(debugPage, 2, "Scan isi folder", "Contoh: Workspace.Rocks", "Scan", function(q)
 	scanFolder(q)
@@ -17851,6 +17882,8 @@ track(UIS.InputBegan:Connect(function(input, processed)
 		setFeature("reelRec", not state.reelRec) -- toast ditampilkan oleh Rekam Reel sendiri
 	elseif kc == settings.autoReelKey and settings.reelOk then
 		setFeature("autoReel", not state.autoReel) -- toast ditampilkan oleh Auto Reel sendiri
+	elseif settings.scanNearKey and kc == settings.scanNearKey and settings.scanNearRun then
+		pcall(settings.scanNearRun) -- Scan sekitar karakter; hasil otomatis disalin (toast "Disalin: N baris")
 	end
 end))
 
