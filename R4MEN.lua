@@ -145,6 +145,7 @@ local settings: { [string]: any } = {
 	toggleKey = Enum.KeyCode.K,
 	autoMiniGameIds = {}, -- GameId game yang punya Lockpick / Safe Dial. Kartu "Auto Minigame" HANYA muncul di game ini. Isi mis. { 123456789 } (lihat GameId di Scan / print(game.GameId))
 	chessGameIds = {}, -- opsional: GameId game catur (kartu Catur HANYA dibuat di game ini). Selain daftar ini, kartu Catur juga otomatis dibuat bila game punya GUI papan catur (ChessUI / 2DBoard). Di game lain tab Mini Game tidak berisi Catur.
+	deepSeaGameIds = { 10771924267 }, -- GameId Deep Sea Fishing. Kartu Auto Deep Sea di tab Mini Game HANYA dibuat di game ini
 	ngamenGameIds = { 10773205357 }, -- GameId minigame Ngamen (osu!). Kartu Ngamen di tab Mini Game HANYA dibuat di game ini
 	reelGameIds = { 10764240948 }, -- GameId game fishing/harpoon (minigame Reel). Kartu Rekam Reel di tab Mini Game HANYA dibuat di game ini
 	ngamenAutoMini = true, -- true = saat Auto Ngamen dinyalakan, panel diciutkan jadi bubble supaya tidak menutupi not. false = panel dibiarkan
@@ -160,6 +161,7 @@ local settings: { [string]: any } = {
 settings.autoMiniOk = table.find(settings.autoMiniGameIds, game.GameId) ~= nil -- Auto Minigame (Lockpick/Safe Dial): khusus GameId di autoMiniGameIds
 
 settings.ngamenOk = table.find(settings.ngamenGameIds, game.GameId) ~= nil -- Auto Ngamen / Rekam Detail: khusus GameId di ngamenGameIds
+settings.deepSeaOk = table.find(settings.deepSeaGameIds, game.GameId) ~= nil -- Auto Deep Sea (Deep Sea Fishing)
 settings.reelOk = table.find(settings.reelGameIds, game.GameId) ~= nil -- Rekam Reel: khusus GameId di reelGameIds
 if settings.ngamenOk then
 	settings.ngamenKey = Enum.KeyCode.F6 -- Auto Ngamen ON / OFF (bisa diganti di Settings)
@@ -268,6 +270,7 @@ local state: { [string]: boolean } = {
 	reelRec = false, -- Mini Game: Rekam Reel (perekam khusus minigame reel/harpoon; mati saat script dijalankan)
 	autoReel = false, -- Mini Game: Auto Reel Harpoon Abyss (klik beat otomatis setelah ikan kena; mati saat script dijalankan)
 	autoTurkey = false, -- Mini Game: Auto Turkey (event; klik lempar otomatis saat marker di tengah zona hijau; mati saat script dijalankan)
+	autoDeepSea = false, -- Mini Game: Auto Deep Sea Fishing (lempar, Strike, tarik W/A/S/D, Heave; mati saat script dijalankan)
 }
 
 local values: { [string]: number } = {
@@ -793,6 +796,7 @@ local effects: { [string]: (boolean) -> () } = {
 	ngamenRec = function() end, -- diisi blok GUI Ngamen
 	autoReel = function() end, -- diisi blok GUI Reel (Harpoon)
 	autoTurkey = function() end, -- diisi blok GUI Auto Turkey
+	autoDeepSea = function() end, -- diisi blok GUI Auto Deep Sea
 	fullbright = function(on) ext.light(on) end,
 	noFog = function(on) ext.fog(on) end,
 	fov = function(on) ext.fov(on) end,
@@ -11320,7 +11324,7 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
+		local AR_MID_CHANCE = 0.15 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
 		local AR_MID_FRAC = 0      -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); 0 = dimatikan, jadi peluang murni AR_MID_CHANCE (naikkan ke 0.25 bila mau ada pemaksaan muter saat lintasan pertama terlalu mepet)
 		local AR_MID_MINWAIT = 0.8 -- detik (tetap, tidak ada menu lagi): bila memutuskan "muter dulu", total tunggu minimal segini (jarum kencang di bos = beberapa putaran, jarum lambat = 1 putaran)
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
@@ -12284,10 +12288,1126 @@ do
 		end))
 	end
 
+	-- =====================================================
+	-- GUI: AUTO DEEP SEA (Deep Sea Fishing, tab Mini Game) -- khusus GameId di settings.deepSeaGameIds
+	-- Dibuat dari rekaman minigame GameId 10771924267. Alur game (dari rekaman):
+	--   tombol 1 = pegang pancing -> TAHAN klik kiri ~0.96 dtk lalu lepas (lempar Perfect) -> server kirim "bite"
+	--   -> prompt FightStrike: klik kiri sekali -> tarik dengan tombol W/A/S/D sesuai prompt (~1 dtk sekali)
+	--   -> prompt Heave -> ikan tertangkap.
+	-- Modul ini meniru INPUT (klik & tombol) lewat VirtualInputManager, jadi semua remote (alive, anim, perfect,
+	-- pull, caught, FishAnimData) tetap dikirim oleh game sendiri. Tidak memanggil remote dan tidak mengubah data.
+	-- Tombol tarik dibaca dari GUI FightPrompt / FightHud. Struktur GUI itu BELUM ada di rekaman, jadi bila tidak
+	-- terbaca script mencoba bergantian W-A-S-D (DS.GUESS) dan tombol "Salin struktur Fight GUI" menyalin isi GUI
+	-- supaya pembacaannya bisa dipastikan.
+	-- =====================================================
+	local function buildDeepSea()
+		local VIM: any = nil
+		pcall(function() VIM = game:GetService("VirtualInputManager") end)
+		local RepStorage = game:GetService("ReplicatedStorage")
+
+		local DS: any = {
+			STRIKE_LEAD = 0.03,  -- [FIX STRIKE] detik: lepas klik Strike sedikit SEBELUM cairan mencapai garis x10 (menutup latensi input)
+			CAST_LEAD = 0.03,    -- [FIX PERFECT] detik: lepas klik sedikit SEBELUM cairan tepat di tengah zona PERFECT (menutup latensi input). Naikkan bila lepasnya telat (hasil Good), turunkan bila terlalu cepat
+			HOLD_CAST = 0.96,    -- detik klik ditahan saat melempar (rekaman: 0.9626 dtk = Perfect). Bisa diubah di kotak kartu
+			AUTO_EQUIP = false,  -- [MANUAL PANCING] false = script TIDAK menekan tombol 1 & TIDAK melempar sendiri: tunggu sampai Anda memegang pancing sendiri, baru script yang melempar (Perfect) + Strike + tarik. true = perilaku lama (tekan 1 otomatis)
+			EQUIP_WAIT = 1.4,    -- detik tunggu setelah menekan tombol 1 (rekaman: pancing siap ~1.1 dtk)
+			BITE_TIMEOUT = 40,   -- detik menunggu gigitan sebelum tarik umpan & lempar ulang
+			STRIKE_DELAY = 0.3,  -- detik jeda sebelum klik Strike (rekaman: user klik ~1.3 dtk setelah prompt)
+			PULL_EVERY = 0.80,   -- detik minimal antar tarikan bila prompt yang SAMA masih tampil (bisa diatur di kartu, tersimpan otomatis)
+			PULL_MODE = "tombol", -- cara kirim tarikan: "remote" (FireServer persis rekaman) | "tombol" (VirtualInputManager) | "keypress" (fungsi keypress executor). Ganti lewat tombol di kartu
+			GUESS = true,        -- true = bila tombol tarik tidak terbaca dari GUI, coba bergantian W-A-S-D
+			GUESS_EVERY = 0.35,  -- detik antar tebakan
+			RING = false,        -- [FIX CEPAT] false = tekan LANGSUNG begitu huruf W/A/S/D muncul (Perfect = secepat mungkin). true = tunggu cincin penuh (lama, hasilnya telat)
+			LEAD = 0.05,         -- detik: tekan sedikit SEBELUM penuh untuk menutup latensi input (otomatis menyesuaikan lewat combo)
+			LEADS = { 0.05, 0.03, 0.08, 0.015, 0.11 }, leadI = 1, ringEnd = nil, ringSpan = 0, ringFails = 0, ringMiss = 0, comboWorks = false, leadCycles = 0, durBy = {},
+			AFTER_CATCH = 2.5,   -- detik jeda setelah ikan tertangkap (animasi) sebelum lempar lagi
+			GUIS = { "FightHud", "FightPrompt", "FightAlert", "FightStrike", "RodGauge", "CastHud", "HudHotbar" },
+			CAST_INPUT = "vim", -- cara kirim klik lempar: "vim" (VirtualInputManager, aman). "exec" (mouse1press) TIDAK dipakai otomatis: kliknya jatuh di kursor asli dan bisa menekan toggle panel
+			REC = true, rec = {}, recLast = setmetatable({}, { __mode = "k" }), recAt = 0, -- [FIX] perekam animasi GUI Fight (untuk membaca bar Perfect); ubah REC = false untuk mematikan
+			lastEventAt = nil, failCasts = 0, -- [FIX] konfirmasi lemparan
+			remote = nil, conn = nil, biteAt = nil, fishName = nil, log = {},
+			running = false, holding = false, equipTries = 0, equipAt = 0, catches = 0, err = nil,
+			msg = "Menunggu dinyalakan...",
+		}
+
+		-- ---------- simpan otomatis: HOLD_CAST & PULL_EVERY (file deepsea.json, dimuat tiap script dijalankan) ----------
+		local function saveCfg()
+			pcall(function()
+				settings.save("deepsea.json", game:GetService("HttpService"):JSONEncode({ hold = DS.HOLD_CAST, pull = DS.PULL_EVERY }))
+			end)
+		end
+		do
+			local okC, cfg: any = pcall(function() return settings.load("deepsea.json") end)
+			if okC and type(cfg) == "table" then
+				if tonumber(cfg.hold) then DS.HOLD_CAST = math.clamp(tonumber(cfg.hold) :: number, 0.2, 3) end
+				if tonumber(cfg.pull) then DS.PULL_EVERY = math.clamp(tonumber(cfg.pull) :: number, 0.1, 2) end
+			end
+		end
+
+		-- ---------- halaman ----------
+		local page = pages["Mini Game"]
+		if not page then return end
+		sectionLabel(page, 42, "Deep Sea Fishing")
+
+		local card = makeCard(page, 186, 43)
+		text(card, {
+			Text = "Auto Deep Sea",
+			Font = Enum.Font.GothamBold,
+			TextSize = 14,
+			Position = UDim2.fromOffset(14, 10),
+			Size = UDim2.new(1, -84, 0, 18),
+		})
+		text(card, {
+			Text = "Lempar Perfect, Strike, tarik W/A/S/D & Heave otomatis.",
+			TextSize = 11,
+			TextColor3 = T.sub,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.fromOffset(14, 30),
+			Size = UDim2.new(1, -84, 0, 14),
+		})
+		switches.autoDeepSea = makeSwitch(card, UDim2.new(1, -14, 0, 25), false, function(on)
+			state.autoDeepSea = on
+			effects.autoDeepSea(on)
+			refreshActive()
+		end, cardGlow(card))
+
+		local box = new("TextBox", {
+			Position = UDim2.fromOffset(14, 52),
+			Size = UDim2.new(0.5, -18, 0, 26),
+			BackgroundColor3 = T.bg,
+			TextColor3 = T.text,
+			Font = Enum.Font.GothamBold,
+			TextSize = 12,
+			ClearTextOnFocus = false,
+			BorderSizePixel = 0,
+			Text = "",
+		}, card)
+		round(box, 8)
+		stroke(box, T.stroke, 1, 0.3)
+		local function showHold()
+			box.Text = string.format("CADANGAN (bar tak terbaca)  %.2f dtk", DS.HOLD_CAST)
+		end
+		showHold()
+		box.Focused:Connect(function() box.Text = string.format("%.2f", DS.HOLD_CAST) end)
+		box.FocusLost:Connect(function()
+			local raw = string.gsub(box.Text, ",", ".")
+			local n = tonumber(string.match(raw, "%d+%.?%d*") or "")
+			if n then DS.HOLD_CAST = math.clamp(n, 0.2, 3) end
+			showHold()
+			saveCfg()
+		end)
+
+		-- kotak kedua: jeda minimal antar tarikan (tersimpan otomatis)
+		local box2 = new("TextBox", {
+			Position = UDim2.new(0.5, 4, 0, 52),
+			Size = UDim2.new(0.5, -18, 0, 26),
+			BackgroundColor3 = T.bg,
+			TextColor3 = T.text,
+			Font = Enum.Font.GothamBold,
+			TextSize = 12,
+			ClearTextOnFocus = false,
+			BorderSizePixel = 0,
+			Text = "",
+		}, card)
+		round(box2, 8)
+		stroke(box2, T.stroke, 1, 0.3)
+		local function showPull()
+			box2.Text = string.format("JEDA TARIK  %.2f dtk", DS.PULL_EVERY)
+		end
+		showPull()
+		box2.Focused:Connect(function() box2.Text = string.format("%.2f", DS.PULL_EVERY) end)
+		box2.FocusLost:Connect(function()
+			local raw = string.gsub(box2.Text, ",", ".")
+			local n = tonumber(string.match(raw, "%d+%.?%d*") or "")
+			if n then DS.PULL_EVERY = math.clamp(n, 0.1, 2) end
+			showPull()
+			saveCfg()
+		end)
+
+		local sLbl = text(card, {
+			Text = DS.msg,
+			TextSize = 10,
+			TextColor3 = T.sub,
+			TextWrapped = true,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Position = UDim2.fromOffset(14, 86),
+			Size = UDim2.new(1, -28, 0, 28),
+		})
+		local function setMsg(s: string)
+			DS.msg = s
+			if sLbl.Parent and not unloaded then sLbl.Text = s end
+		end
+
+		-- ---------- pembaca GUI ----------
+		local function guiOn(name: string): boolean
+			local g: any = playerGui:FindFirstChild(name)
+			if not g then return false end
+			if g:IsA("ScreenGui") then return g.Enabled end
+			if g:IsA("BillboardGui") then
+				-- [FIX] FightPrompt/FightStrike/RodGauge/FightAlert adalah BillboardGui: dulu jatuh ke "return true" (selalu aktif)
+				if not g.Enabled then return false end
+				local ad: any = g.Adornee
+				return ad ~= nil and ad.Parent ~= nil
+			end
+			if g:IsA("GuiObject") then return g.Visible end
+			return true
+		end
+
+		local function visibleUp(d: any, root: any): boolean
+			local cur: any = d
+			while cur and cur ~= root do
+				if cur:IsA("GuiObject") and not cur.Visible then return false end
+				cur = cur.Parent
+			end
+			return true
+		end
+
+		local ARROWS = { ["↑"] = "W", ["←"] = "A", ["↓"] = "S", ["→"] = "D" }
+
+		-- [FIX] daftar descendant GUI fight di-cache (GetDescendants tiap frame membuat pembacaan prompt telat)
+		-- dan hanya dibangun ulang saat ada objek ditambah/dihapus (prompt baru biasanya meng-clone objek).
+		local descCache: any = setmetatable({}, { __mode = "k" })
+		local function descOf(g: any): { any }
+			local c: any = descCache[g]
+			if not c then
+				c = { list = g:GetDescendants(), dirty = false }
+				descCache[g] = c
+				track(g.DescendantAdded:Connect(function() c.dirty = true end))
+				track(g.DescendantRemoving:Connect(function() c.dirty = true end))
+			end
+			if c.dirty then
+				c.list = g:GetDescendants()
+				c.dirty = false
+			end
+			return c.list
+		end
+
+		-- baca prompt tarik: (tombol W/A/S/D bila TEPAT satu yang terlihat, apakah ada tulisan Heave)
+		local function scanPrompt(exclude: string?): (string?, boolean)
+			local found: { [string]: boolean } = {}
+			local heave = false
+			local gl: { any } = {} -- semua GUI yang namanya mengandung "fight" (kecuali Alert/Strike)
+			for _, c in ipairs(playerGui:GetChildren()) do
+				local ln = string.lower(c.Name)
+				if string.find(ln, "fight", 1, true) and not string.find(ln, "alert", 1, true) and not string.find(ln, "strike", 1, true) then gl[#gl + 1] = c end
+			end
+			for _, g in ipairs(gl) do
+				if guiOn(g.Name) then
+					for _, d in ipairs(descOf(g)) do
+						local kl: any = d:GetAttribute("KeyLetter") -- komponen tombol bawaan game (atribut KeyLetter)
+						if type(kl) == "string" and #kl == 1 and d:IsA("GuiObject") and visibleUp(d, g) and string.find("WASD", string.upper(kl), 1, true) then found[string.upper(kl)] = true end
+						if d:IsA("GuiObject") and visibleUp(d, g) then
+							if d:IsA("TextLabel") or d:IsA("TextButton") then
+								local s = string.upper((string.gsub(tostring(d.Text), "<[^>]+>", "")))
+								s = string.match(s, "^%s*(.-)%s*$") or s
+								if string.find(s, "HEAVE", 1, true) then heave = true end
+								local k = string.match(s, "^%[?([WASD])%]?$")
+								if k then found[k] = true end
+								for sym, kk in pairs(ARROWS) do
+									if string.find(s, sym, 1, true) then found[kk] = true end
+								end
+							elseif d:IsA("ImageLabel") or d:IsA("ImageButton") then
+								local n = string.upper(d.Name)
+								if #n == 1 and string.find("WASD", n, 1, true) then found[n] = true end
+							end
+						end
+					end
+				end
+			end
+			local key: string? = nil
+			local cnt = 0
+			for k in pairs(found) do
+				key = k
+				cnt += 1
+			end
+			-- [FIX] tepat setelah menekan, huruf LAMA masih sempat terlihat (animasi hilang) bersamaan dengan huruf BARU:
+			-- dulu 2 huruf = "ambigu" -> script menunggu sampai yang lama hilang (telat -> hasil "Good"). Sekarang huruf lama diabaikan.
+			if cnt == 2 and exclude and found[exclude] then
+				found[exclude] = nil
+				cnt = 1
+				for k in pairs(found) do key = k end
+			end
+			if cnt ~= 1 then key = nil end -- kosong atau ambigu (mis. keempat tombol selalu tampil)
+			return key, heave
+		end
+
+		-- [FIX] PEREKAM GUI FIGHT: mencatat setiap perubahan posisi/ukuran/teks/skala objek GUI Fight (maks. tiap 0,05 dtk).
+		-- Bar yang terisi, cincin yang mengecil, dan tulisan Perfect/Good akan muncul sebagai baris berubah di log.
+		-- Hasilnya ikut tersalin lewat tombol "Salin struktur Fight GUI".
+		local function recSig(d: any): string?
+			if d:IsA("GuiObject") then
+				local sg = string.format("vis=%s pos=%d,%d ukuran=%d,%d rot=%d", tostring(d.Visible), math.floor(d.AbsolutePosition.X), math.floor(d.AbsolutePosition.Y), math.floor(d.AbsoluteSize.X), math.floor(d.AbsoluteSize.Y), math.floor(d.Rotation))
+				if d:IsA("TextLabel") or d:IsA("TextButton") then
+					sg = sg .. string.format(' teks="%s" tt=%.1f', (string.gsub(tostring(d.Text), "<[^>]+>", "")), d.TextTransparency)
+				elseif d:IsA("ImageLabel") or d:IsA("ImageButton") then
+					sg = sg .. string.format(" it=%.2f", d.ImageTransparency)
+				end
+				return sg
+			elseif d:IsA("UIScale") then
+				return string.format("skala=%.2f", d.Scale)
+			elseif d:IsA("UIGradient") then
+				return string.format("gradient offset=%.2f,%.2f rot=%d", d.Offset.X, d.Offset.Y, math.floor(d.Rotation))
+			elseif d:IsA("UIStroke") then
+				return string.format("stroke tebal=%.1f trans=%.2f", d.Thickness, d.Transparency)
+			end
+			return nil
+		end
+
+		local function recTick(now: number)
+			if not DS.REC or now - DS.recAt < 0.05 then return end
+			DS.recAt = now
+			local last: any = DS.recLast
+			for _, c in ipairs(playerGui:GetChildren()) do
+				if string.find(string.lower(c.Name), "fight", 1, true) and guiOn(c.Name) then
+					local base = #c:GetFullName() + 2
+					for _, d in ipairs(descOf(c)) do
+						local ok, sg = false, nil
+						if d.Name ~= "Caught" and not d:FindFirstAncestor("Caught") then ok, sg = pcall(recSig, d) end
+						if ok and sg and last[d] ~= sg then
+							last[d] = sg
+							DS.rec[#DS.rec + 1] = string.format("[%.2f] %s [%s] %s", now % 1000, string.sub(d:GetFullName(), base), d.ClassName, sg)
+						end
+					end
+				end
+			end
+			if #DS.rec > 900 then
+				for _ = 1, 300 do table.remove(DS.rec, 1) end
+			end
+		end
+
+		-- ---------- input ----------
+		local function viewCenter(): (number, number)
+			local cam = workspace.CurrentCamera
+			local vp = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+			return vp.X / 2, vp.Y / 2
+		end
+
+		-- [FIX] klik bisa lewat VIM atau fungsi mouse1press/mouse1release executor (kadang salah satunya tidak masuk ke game)
+		local function mouseDown(x: number, y: number)
+			if DS.CAST_INPUT == "exec" then
+				local f: any = mouse1press
+				if f then pcall(f) return end
+			end
+			if VIM then pcall(function() VIM:SendMouseButtonEvent(x, y, 0, true, game, 1) end) end
+		end
+		local function mouseUp(x: number, y: number)
+			if DS.CAST_INPUT == "exec" then
+				local f: any = mouse1release
+				if f then pcall(f) return end
+			end
+			if VIM then pcall(function() VIM:SendMouseButtonEvent(x, y, 0, false, game, 1) end) end
+		end
+
+		local function clickOnce()
+			local x, y = viewCenter()
+			mouseDown(x, y)
+			task.wait(0.04)
+			mouseUp(x, y)
+		end
+
+		local function pressKey(name: string, hold: number?)
+			if not VIM then return end
+			local kc: any = nil
+			pcall(function() kc = (Enum.KeyCode :: any)[name] end)
+			if not kc then return end
+			pcall(function() VIM:SendKeyEvent(true, kc, false, game) end)
+			task.wait(hold or 0.04)
+			pcall(function() VIM:SendKeyEvent(false, kc, false, game) end)
+		end
+
+		local function releaseHold()
+			if DS.holding then
+				local x, y = viewCenter()
+				mouseUp(x, y)
+			end
+			DS.holding = false
+		end
+
+		-- baca bar lempar RodGauge.Meter.Tube: Clip = cairan naik dari bawah, SweetClip = zona PERFECT di atas.
+		-- true = cairan sudah masuk zona, false = belum, nil = bar tidak terbaca (pakai timer HOLD_CAST)
+		local function perfectReady(): boolean?
+			local g: any = playerGui:FindFirstChild("RodGauge")
+			local meter: any = g and g:FindFirstChild("Meter")
+			local tube: any = meter and meter:FindFirstChild("Tube")
+			local sweet: any = tube and tube:FindFirstChild("SweetClip")
+			local clip: any = tube and tube:FindFirstChild("Clip")
+			if not (sweet and clip and tube.AbsoluteSize.Y > 0 and sweet.AbsoluteSize.Y > 0) then return nil end
+			local fillTop = clip.AbsolutePosition.Y -- tepi atas cairan (turun angkanya saat naik)
+			local sTop, sH = sweet.AbsolutePosition.Y, sweet.AbsoluteSize.Y
+			return fillTop <= sTop + sH * 0.5
+		end
+
+		-- [FIX PERFECT] bar lempar dibaca tiap frame: posisi tepi atas cairan (Clip) vs zona PERFECT (SweetClip).
+		-- Kecepatan naik cairan DIUKUR langsung (beda ikan/rarity = beda kecepatan), lalu klik dilepas saat
+		-- posisi cairan yang DIPERKIRAKAN (sekarang + kecepatan x CAST_LEAD) mencapai TENGAH zona PERFECT.
+		-- Tidak lagi bergantung pada hitungan detik. Timer HOLD_CAST hanya dipakai bila bar tidak terbaca.
+		local function gaugeRead(): (number?, number?, number?)
+			local g: any = playerGui:FindFirstChild("RodGauge")
+			local meter: any = g and g:FindFirstChild("Meter")
+			local tube: any = meter and meter:FindFirstChild("Tube")
+			local sweet: any = tube and tube:FindFirstChild("SweetClip")
+			local clip: any = tube and tube:FindFirstChild("Clip")
+			if not (sweet and clip and tube.AbsoluteSize.Y > 0 and sweet.AbsoluteSize.Y > 0) then return nil, nil, nil end
+			return clip.AbsolutePosition.Y, sweet.AbsolutePosition.Y, sweet.AbsoluteSize.Y
+		end
+
+		local function castHold(): boolean
+			local x, y = viewCenter()
+			DS.holding = true
+			mouseDown(x, y)
+			local t0 = os.clock()
+			local maxT = math.max(DS.HOLD_CAST * 2.5, 3)
+			local sawBelow = false
+			local prevTop: number? = nil
+			local prevT = t0
+			local vel = 0 -- px per detik, positif = cairan naik
+			local minTop: number? = nil -- titik tertinggi cairan (angka Y terkecil) yang pernah tercapai
+			local falls = 0 -- berapa frame berturut-turut cairan TURUN dari puncak (memantul)
+			local relInfo = "bar-tidak-terbaca"
+			while state.autoDeepSea and not unloaded do
+				local now = os.clock()
+				local el = now - t0
+				local top, sTop, sH = gaugeRead()
+				if top and sTop and sH then
+					-- [FIX PERFECT] bar naik sampai penuh lalu TURUN lagi; Perfect = lepas saat penuh. Bidik dekat tepi ATAS zona (bukan tengah).
+					local center = sTop + sH * 0.2
+					local bottom = sTop + sH
+					if top > bottom then -- cairan masih di bawah zona = awal isian sebenarnya
+						if not sawBelow then minTop, falls, prevTop, vel = nil, 0, nil, 0 end -- [FIX] buang catatan puncak lama
+						sawBelow = true
+					end
+					if prevTop and now > prevT then
+						local v = (prevTop - top) / (now - prevT)
+						if v > 0 then vel = (vel > 0) and (vel * 0.6 + v * 0.4) or v end
+					end
+					prevTop, prevT = top, now
+					if not minTop or top < minTop then minTop = top end
+					if minTop and top > minTop + 1.0 then falls += 1 else falls = 0 end
+					-- [FIX PERFECT] MANTUL: bar sudah mencapai zona PERFECT lalu mulai turun -> lepas SEKARANG
+					if sawBelow and minTop <= bottom and falls >= 2 and el >= 0.15 then
+						relInfo = string.format("mantul posisi-puncak=%.2f", ((minTop or top) - sTop) / sH)
+						break
+					end
+					if sawBelow and top <= sTop then -- sudah lewat zona (bar penuh): lepas sekarang
+						relInfo = "lewat-zona"
+						break
+					end
+				else
+					if el >= DS.HOLD_CAST then break end
+				end
+				if el >= maxT then relInfo = "batas-waktu" break end
+				task.wait()
+			end
+			mouseUp(x, y)
+			DS.holding = false
+			DS.log[#DS.log + 1] = string.format("[%.2f] LEPAS LEMPAR setelah %.2f dtk | %s", os.clock() % 1000, os.clock() - t0, relInfo)
+			if #DS.log > 120 then table.remove(DS.log, 1) end
+			return sawBelow or perfectReady() == nil
+		end
+
+		-- [FIX STRIKE v2] gauge Strike: bar naik-turun SENDIRI (x3, x5, x10). Klik SEKALI saat label pengali (Gauge.Mult) = x10.
+		-- Dulu tinggi bar dibaca dari Gauge.Tube.Clip, tapi di Strike Clip UKURANNYA TETAP (tidak ikut naik) -> script mengira bar penuh
+		-- dan melepas klik terlalu awal (Weak strike). Sekarang yang dibaca adalah ANGKA pengali di label Mult (selalu mengikuti bar).
+		-- Tidak ada hitungan detik: berapa pun kecepatan bar tiap ikan, klik dilepas saat angkanya mencapai x10.
+		local function strikeRead(): (number?, string)
+			local g: any = playerGui:FindFirstChild("FightStrike")
+			local gauge: any = g and g:FindFirstChild("Gauge")
+			local ml: any = gauge and gauge:FindFirstChild("Mult")
+			if not (ml and ml:IsA("TextLabel")) then return nil, "-" end
+			local m = tonumber(string.match(tostring(ml.Text), "%d+"))
+			-- diagnosa (ikut masuk log): ukuran/posisi Clip & Liquid, supaya terlihat bagian mana yang benar-benar bergerak
+			local tube: any = gauge:FindFirstChild("Tube")
+			local clip: any = tube and tube:FindFirstChild("Clip")
+			local liq: any = clip and clip:FindFirstChild("Liquid")
+			local d = "-"
+			if clip and liq then
+				d = string.format("%s:clipY%d/H%d,liqY%d/H%d", tostring(m), math.floor(clip.AbsolutePosition.Y), math.floor(clip.AbsoluteSize.Y), math.floor(liq.AbsolutePosition.Y), math.floor(liq.AbsoluteSize.Y))
+			else
+				d = tostring(m)
+			end
+			return m, d
+		end
+
+		-- [FIX STRIKE v3] bar Strike NAIK-TURUN SENDIRI (bukan di-hold). Script hanya MEMANTAU label Mult lalu KLIK SEKALI tepat saat penuh (x10).
+		local function strikeHold()
+			-- tunggu label Mult terbaca (sampai 1,2 dtk); jangan klik cepat
+			local m0: number? = nil
+			local w0 = os.clock()
+			while state.autoDeepSea and not unloaded and guiOn("FightStrike") and os.clock() - w0 < 1.2 do
+				m0 = strikeRead()
+				if m0 then break end
+				task.wait()
+			end
+			if not state.autoDeepSea or unloaded or not guiOn("FightStrike") then return end
+			local function fire()
+				local x, y = viewCenter()
+				mouseDown(x, y)
+				task.wait(0.03)
+				mouseUp(x, y)
+			end
+			if not m0 then
+				DS.log[#DS.log + 1] = string.format("[%.2f] STRIKE: label Mult tidak terbaca (FightStrike.Gauge.Mult), klik biasa", os.clock() % 1000)
+				task.wait(DS.STRIKE_DELAY)
+				fire()
+				return
+			end
+			local t0 = os.clock()
+			local sawLow = false -- label pernah terbaca <= x3 = bar benar-benar mulai dari bawah (bukan sisa angka lama)
+			local maxM = 0
+			local drops = 0
+			local info = "gauge-hilang"
+			local lastM: number? = nil
+			local clicked = false
+			local trace: { string } = {}
+			local trAt = 0
+			while state.autoDeepSea and not unloaded and guiOn("FightStrike") do
+				local now = os.clock()
+				local el = now - t0
+				local m, dg = strikeRead()
+				if m then
+					lastM = m
+					if now - trAt >= 0.1 then
+						trAt = now
+						trace[#trace + 1] = dg
+						if #trace > 40 then table.remove(trace, 1) end
+					end
+					if m <= 3 then
+						if not sawLow then maxM, drops = 0, 0 end -- buang angka lama yang basi
+						sawLow = true
+					end
+					if sawLow then
+						if m > maxM then maxM, drops = m, 0 elseif m < maxM then drops += 1 else drops = 0 end
+						-- PENUH: pengali mencapai x10 -> KLIK SEKARANG
+						if m >= 10 then info = "klik-saat-x10" clicked = true fire() break end
+						-- bar naik (>= x5) lalu turun tanpa pernah x10: puncaknya memang lebih rendah, klik sekarang
+						if maxM >= 5 and drops >= 2 then info = string.format("puncak-x%d-tanpa-x10", maxM) clicked = true fire() break end
+					end
+				end
+				-- pengaman: label tidak pernah terbaca rendah (angka awal tak terduga) -> anggap hidup setelah 2 dtk
+				if not sawLow and el >= 2 then sawLow = true info = "tanpa-awal-rendah" end
+				if el >= 8 then info = "batas-waktu" clicked = true fire() break end
+				task.wait()
+			end
+			DS.log[#DS.log + 1] = string.format("[%.2f] KLIK STRIKE setelah %.2f dtk | %s | klik=%s | Mult akhir=%s | jejak(tiap 0,1 dtk): %s", os.clock() % 1000, os.clock() - t0, info, tostring(clicked), tostring(lastM), table.concat(trace, " "))
+			if #DS.log > 120 then table.remove(DS.log, 1) end
+		end
+
+		-- ---------- remote (hanya MENDENGARKAN event server, tidak mengirim apa pun) ----------
+		local function ensureRemote()
+			if DS.remote and DS.remote.Parent then return end
+			local r: any = nil
+			pcall(function() r = RepStorage:FindFirstChild("FishingRemote", true) end)
+			if not r then
+				pcall(function()
+					for _, d in ipairs(game:GetDescendants()) do
+						if d.Name == "FishingRemote" and d:IsA("RemoteEvent") then r = d break end
+					end
+				end)
+			end
+			if r and r:IsA("RemoteEvent") then
+				DS.remote = r
+				if DS.conn then pcall(function() DS.conn:Disconnect() end) end
+				DS.conn = track(r.OnClientEvent:Connect(function(...)
+					local a = table.pack(...)
+					local parts: { string } = {}
+					for i = 1, math.min(a.n, 6) do parts[#parts + 1] = tostring(a[i]) end
+					local line = string.format("[%.1f] %s", os.clock() % 1000, table.concat(parts, ", "))
+					DS.log[#DS.log + 1] = line
+					if #DS.log > 120 then table.remove(DS.log, 1) end
+					DS.lastEventAt = os.clock() -- [FIX] tanda server merespons (dipakai konfirmasi lemparan)
+					if a[1] == "bite" then
+						DS.biteAt = os.clock()
+						DS.fishName = tostring(a[3])
+					end
+				end))
+			end
+		end
+
+		-- ---------- kirim tarikan: remote (persis seperti rekaman), tombol VIM, atau keypress executor ----------
+		local VK: { [string]: number } = { W = 0x57, A = 0x41, S = 0x53, D = 0x44 }
+		local MODES = { "remote", "tombol", "keypress" }
+		local function sendPull(name: string) -- name: "W" / "A" / "S" / "D" / "Heave"
+			local mode = DS.PULL_MODE
+			if mode == "remote" then
+				ensureRemote()
+				if DS.remote then
+					pcall(function() DS.remote:FireServer("pull", name, nil) end)
+					if name == "Heave" then pcall(function() DS.remote:FireServer("caught", false) end) end
+				end
+			elseif mode == "keypress" then
+				local k = (name == "Heave") and "W" or name
+				local kp: any, kr: any = keypress, keyrelease
+				if kp and kr and VK[k] then
+					pcall(kp, VK[k])
+					task.wait(0.05)
+					pcall(kr, VK[k])
+				end
+			else
+				pressKey((name == "Heave") and "W" or name)
+			end
+		end
+
+		-- ---------- keadaan ----------
+		local function fightOn(): boolean
+			return guiOn("FightHud")
+		end
+
+		-- [FIX AWAL] Dulu CastHud (ScreenGui yang selalu aktif) membuat script mengira pancing sudah dipegang,
+		-- jadi tombol 1 TIDAK PERNAH ditekan. Dari rekaman: tekan 1 -> HudHotbar.Bar.Slot1.Held tampil (+0,02 dtk),
+		-- lalu game kirim ("anim","pronto") dan RodGauge menyala ~1,1 dtk setelah tombol 1.
+		local function slotHeld(): boolean
+			local hud: any = playerGui:FindFirstChild("HudHotbar")
+			local bar: any = hud and hud:FindFirstChild("Bar")
+			if not bar then return false end
+			for _, s in ipairs(bar:GetChildren()) do
+				if s.Name ~= "SlotTemplate" and s.Name ~= "OnTemplate" then
+					local h: any = s:FindFirstChild("Held")
+					if h and h:IsA("GuiObject") and h.Visible then return true end
+				end
+			end
+			return false
+		end
+
+		-- [FIX] deteksi pancing dipegang + rincian sumbernya (ditampilkan di status supaya kelihatan apa yang terbaca)
+		local function rodDetail(): (boolean, string)
+			local ch: any = player.Character
+			local tool: any = ch and ch:FindFirstChildOfClass("Tool")
+			local tl = false
+			if tool then
+				local n = string.lower(tool.Name)
+				for _, w in ipairs({ "rod", "pancing", "fishing", "reel", "pole" }) do
+					if string.find(n, w, 1, true) then tl = true break end
+				end
+			end
+			local gg = guiOn("RodGauge")
+			local sl = slotHeld()
+			return (tl or gg or sl), string.format("tool=%s gauge=%s slot=%s", tool and tostring(tool.Name) or "-", tostring(gg), tostring(sl))
+		end
+
+		local function rodInHand(): boolean
+			local ok = rodDetail()
+			return ok
+		end
+
+		-- [FIX] tulisan "Hold to cast" di layar = pancing SIAP dilempar (belum terlempar).
+		-- true = tampil, false = ada tapi tersembunyi/berubah, nil = tulisan tidak ditemukan di GUI
+		local function castPromptShown(): boolean?
+			local l: any = DS.castLbl
+			if not (l and l.Parent and l:IsDescendantOf(playerGui)) then
+				DS.castLbl = nil
+				if os.clock() - (DS.castScanAt or -10) < 2 then return nil end
+				DS.castScanAt = os.clock()
+				for _, d in ipairs(playerGui:GetDescendants()) do
+					if d:IsA("TextLabel") or d:IsA("TextButton") then
+						local t = string.lower((string.gsub(tostring((d :: any).Text), "<[^>]+>", "")))
+						if string.find(t, "hold to cast", 1, true) then DS.castLbl = d break end
+					end
+				end
+				l = DS.castLbl
+				if not l then return nil end
+			end
+			local t = string.lower((string.gsub(tostring(l.Text), "<[^>]+>", "")))
+			if not string.find(t, "hold to cast", 1, true) then return false end
+			local root: any = l:FindFirstAncestorWhichIsA("LayerCollector")
+			if root and not root.Enabled then return false end
+			local cur: any = l
+			while cur and cur ~= root do
+				if cur:IsA("GuiObject") and not cur.Visible then return false end
+				cur = cur.Parent
+			end
+			if l.TextTransparency >= 0.95 then return false end
+			return true
+		end
+
+		-- pancing dipegang menurut Tool / slot hotbar saja (RodGauge tidak ikut: bisa hilang setelah lempar)
+		local function rodHeldStrict(): boolean
+			local ch: any = player.Character
+			local tool: any = ch and ch:FindFirstChildOfClass("Tool")
+			if tool then
+				local n = string.lower(tool.Name)
+				for _, w in ipairs({ "rod", "pancing", "fishing", "reel", "pole" }) do
+					if string.find(n, w, 1, true) then return true end
+				end
+			end
+			return slotHeld()
+		end
+
+		local function equipRod(): boolean
+			-- jangan menekan 1 berulang: menekan lagi saat pancing sudah dipegang akan MELEPASNYA
+			if os.clock() - DS.equipAt < 8 then
+				return false
+			end
+			DS.equipAt = os.clock()
+			setMsg("Memegang pancing (tombol 1)...")
+			pressKey("One", 0.12)
+			local t0 = os.clock()
+			-- [FIX CEPAT] tunggu pancing siap: begitu RodGauge menyala (atau tulisan "Hold to cast" tampil) LANGSUNG lanjut,
+			-- dicek tiap frame. EQUIP_WAIT+1,5 dtk hanya batas pengaman bila keduanya tidak terbaca (dulu selalu menunggu minimal EQUIP_WAIT).
+			while state.autoDeepSea and not unloaded do
+				local el = os.clock() - t0
+				if el >= 0.15 and (guiOn("RodGauge") or castPromptShown() == true) then break end
+				if el >= DS.EQUIP_WAIT + 1.5 then break end
+				task.wait()
+			end
+			task.wait(0.03)
+			return true
+		end
+
+		-- ---------- satu ronde tarik-menarik ----------
+		-- =====================================================
+		-- [RING] TEKAN SAAT CINCIN PENUH (v2, ada pengaman supaya tidak ada prompt yang terlewat)
+		-- Cincin timer: FightPrompt.Prompt.Core (Right/Left.Arc.Cut = UIGradient). Dibaca tiap frame.
+		-- Tombol ditekan bila SALAH SATU terjadi (alasannya ikut tercatat di log):
+		--   "penuh"        = sisa jarak ke posisi penuh (hasil belajar) <= kecepatan x LEAD
+		--   "berhenti"     = cincin sudah bergerak lalu diam = penuh
+		--   "batas-waktu"  = pengaman: sudah menunggu terlalu lama, tekan saja (jangan sampai miss)
+		--   "cincin-diam"  = cincin tidak terbaca / tidak bergerak -> cara lama (langsung tekan)
+		-- =====================================================
+		local R: any = {}
+		function R.sig(): { number }?
+			local g: any = playerGui:FindFirstChild("FightPrompt")
+			local core: any = g and g:FindFirstChild("Core", true)
+			if not core then return nil end
+			local out: { number } = {}
+			for _, side in ipairs({ "Right", "Left" }) do
+				local f: any = core:FindFirstChild(side)
+				local cut: any = f and f:FindFirstChild("Cut", true)
+				if not (cut and cut:IsA("UIGradient")) then return nil end
+				local ts = 0
+				for _, kp in ipairs(cut.Transparency.Keypoints) do ts += kp.Time * 1.7 + kp.Value end
+				out[#out + 1] = cut.Offset.X
+				out[#out + 1] = cut.Offset.Y
+				out[#out + 1] = cut.Rotation / 360
+				out[#out + 1] = ts
+			end
+			return out
+		end
+		function R.dist(a: { number }, b: { number }): number
+			local d = 0
+			for i = 1, math.min(#a, #b) do d += math.abs(a[i] - b[i]) end
+			return d
+		end
+		function R.combo(): number?
+			local g: any = playerGui:FindFirstChild("FightPrompt")
+			local c: any = g and g:FindFirstChild("Count", true)
+			if not c then return nil end
+			return tonumber(string.match(tostring(c.Text), "%d+"))
+		end
+		function R.word(): string
+			local g: any = playerGui:FindFirstChild("FightPrompt")
+			local w: any = g and g:FindFirstChild("Word")
+			if w and w:IsA("TextLabel") and w.Visible and w.TextTransparency < 0.9 then return tostring(w.Text) end
+			return "-"
+		end
+		-- (tekan?, alasan). st = keadaan prompt yang sedang tampil. cap = batas tunggu (detik)
+		function R.ready(st: any, now: number, cap: number): (boolean, string)
+			if not DS.RING then return true, "ring-off" end
+			local s = R.sig()
+			if not s then return true, "tanpa-cincin" end
+			if not st.t0 then st.t0, st.s0, st.last, st.lastT, st.still, st.maxMoved = now, s, s, now, now, 0 end
+			local dt = math.max(now - st.lastT, 0.001)
+			local step = R.dist(s, st.last)
+			local vel = step / dt
+			if step > 0.0004 then st.still = now end
+			st.last, st.lastT = s, now
+			local moved = R.dist(s, st.s0)
+			if moved > st.maxMoved then st.maxMoved = moved end
+			if now - st.t0 >= cap then return true, "batas-waktu" end
+			if st.maxMoved < 0.01 and now - st.t0 > 0.3 then return true, "cincin-diam" end
+			-- sudah bergerak lalu diam = cincin penuh (sekaligus memperbarui posisi "penuh")
+			local need = DS.ringEnd and 0.05 or 0.1
+			if st.maxMoved > 0.05 and now - st.still >= need then
+				DS.ringEnd, DS.ringSpan = s, R.dist(st.s0, s)
+				return true, "berhenti"
+			end
+			local E: any = DS.ringEnd
+			if E then
+				local remain = R.dist(s, E)
+				if remain > 0.3 * DS.ringSpan then st.sawFar = true end -- jangan tertipu cincin lama yang masih penuh
+				if st.sawFar then
+					if remain <= 0.004 then return true, "penuh" end
+					if vel > 0.001 and remain <= vel * (DS.LEAD + dt) then return true, "penuh" end
+				end
+			end
+			return false, "tunggu"
+		end
+		-- baca combo setelah tekan; kalau tidak naik, geser LEAD
+		function R.after(key: string, before: number?, nm: string, why: string)
+			task.delay(0.4, function()
+				if unloaded or not state.autoDeepSea then return end
+				local after = R.combo()
+				local line = string.format("[%.2f] hasil %s [%s] via %s: combo %s -> %s | word=%s | LEAD=%.3f", os.clock() % 1000, key, nm, why, tostring(before), tostring(after), R.word(), DS.LEAD)
+				if before and after then
+					if after > before then
+						DS.comboWorks, DS.ringFails = true, 0
+					elseif DS.comboWorks and why == "penuh" then
+						DS.ringFails += 1
+						if DS.ringFails >= 2 then
+							DS.ringFails = 0
+							DS.leadI = DS.leadI % #DS.LEADS + 1
+							DS.LEAD = DS.LEADS[DS.leadI]
+							DS.leadCycles += 1
+							if DS.leadCycles % #DS.LEADS == 0 then DS.ringEnd = nil end
+							line = line .. " -> LEAD diganti " .. string.format("%.3f", DS.LEAD)
+						end
+					end
+				end
+				DS.log[#DS.log + 1] = line
+				if #DS.log > 120 then table.remove(DS.log, 1) end
+			end)
+		end
+
+		-- ---------- satu ronde tarik-menarik ----------
+		local function fight()
+			local struck, strikeAt = false, 0
+			local lastKey: string? = nil -- huruf yang TERAKHIR ditekan (dipakai scanPrompt untuk mengabaikan huruf lama)
+			local lastPress = 0
+			local seenAt = 0
+			local sawPrompt = false
+			local lastSeen = -10 -- kapan terakhir huruf prompt terbaca
+			local pendKey: string? = nil -- huruf prompt yang sedang tampil
+			local ring: any = nil
+			local pressedThis = false
+			setMsg("Ikan menggigit: " .. tostring(DS.fishName or "?"))
+			while state.autoDeepSea and not unloaded and fightOn() do
+				local now = os.clock()
+				local tScan = os.clock()
+				local key, heave = scanPrompt((now - lastPress < 0.6) and lastKey or nil)
+				local scanMs = (os.clock() - tScan) * 1000
+				recTick(now)
+				local appeared = key ~= nil and (now - lastSeen > 0.12) -- huruf terbaca lagi setelah hilang >0,12 dtk
+				if key and (appeared or key ~= pendKey) then seenAt = now end
+				if key then lastSeen = now end
+				if not sawPrompt and not heave and guiOn("FightStrike") and (not struck or now - strikeAt > 1.2) then
+					-- [FIX] Strike didahulukan sebelum tombol W/A/S/D (dulu bisa terlewati / tertimpa tarikan tombol)
+					struck, strikeAt = true, now
+					setMsg("Strike! (klik saat bar penuh)")
+					strikeHold()
+					strikeAt = os.clock()
+				elseif heave then
+					sawPrompt = true
+					if now - lastPress >= 0.45 then
+						lastPress = now
+						setMsg("Heave! (" .. DS.PULL_MODE .. ")")
+						sendPull("Heave")
+					end
+				elseif key then
+					sawPrompt = true
+					-- prompt BARU: huruf terbaca lagi setelah hilang, atau hurufnya berganti
+					if appeared or key ~= pendKey then
+						pendKey, ring, pressedThis = key, {}, false
+					end
+					-- huruf SAMA berturut-turut tanpa jeda: cincin kembali ke awal = prompt baru
+					if pressedThis and ring and ring.press and now - lastPress > 0.2 and DS.ringSpan > 0 then
+						local s0 = R.sig()
+						if s0 and R.dist(s0, ring.press) > 0.5 * DS.ringSpan then
+							pendKey, ring, pressedThis = key, {}, false
+						end
+					end
+					if not pressedThis then
+						local nm = tostring(DS.fishName or "?")
+						local dur = DS.durBy[nm]
+						local cap = dur and (dur * 1.4 + 0.15) or 1.6
+						local go, why = R.ready(ring, now, cap)
+						if go then
+							local waited = now - (ring.t0 or now)
+							if why == "penuh" or why == "berhenti" then DS.durBy[nm] = waited end
+							pressedThis, lastKey, lastPress = true, key, now
+							ring.press = ring.last
+							local cBefore = R.combo()
+							ring.cBefore = cBefore
+							setMsg("Tarik: " .. key .. " (" .. why .. ")")
+							DS.log[#DS.log + 1] = string.format("[%.2f] >> tekan %s | %s | tunggu %.0f ms | scan %.1f ms", os.clock() % 1000, key, why, waited * 1000, scanMs)
+							if #DS.log > 120 then table.remove(DS.log, 1) end
+							sendPull(key)
+							R.after(key, cBefore, nm, why)
+						else
+							setMsg("Menunggu cincin penuh: " .. key)
+						end
+					else
+						-- [FIX CEPAT] huruf SAMA muncul lagi persis setelah tekan: kalau combo sudah naik berarti tekanan tadi
+						-- masuk dan yang tampil sekarang prompt BARU -> tekan lagi cepat (0,3 dtk), jangan tunggu PULL_EVERY.
+						local thr = DS.PULL_EVERY
+						local cNow = R.combo()
+						if cNow and ring.cBefore and cNow > ring.cBefore then thr = math.min(thr, 0.3) end
+						if now - lastPress >= thr then
+							-- prompt yang sama masih tampil setelah ditekan (input tidak masuk / prompt baru): tekan lagi
+							lastPress = now
+							ring.cBefore = cNow
+							sendPull(key)
+						end
+					end
+				end
+				-- prompt benar-benar hilang (bukan sekadar 1 frame tidak terbaca) sebelum sempat ditekan
+				if not key and ring and not pressedThis and now - lastSeen > 0.2 then
+					if not DS.ringEnd then
+						if ring.maxMoved and ring.maxMoved > 0.05 then
+							DS.ringEnd, DS.ringSpan = ring.last, R.dist(ring.s0, ring.last)
+						end
+					else
+						DS.ringMiss += 1
+						if DS.ringMiss >= 2 then DS.ringEnd, DS.ringMiss, DS.LEAD = nil, 0, 0.05 end
+					end
+					ring, pendKey = nil, nil
+				end
+				task.wait()
+			end
+			if state.autoDeepSea and not unloaded then
+				DS.catches += 1
+				setMsg(string.format("Selesai satu ikan (total %d). Lempar lagi...", DS.catches))
+				task.wait(DS.AFTER_CATCH)
+			end
+		end
+
+		-- [MANUAL PANCING] pancing dianggap SIAP hanya bila benar-benar pancing yang dipegang:
+		-- tulisan "Hold to cast" tampil / RodGauge menyala / Tool bernama rod,pancing,... / slot hotbar 1 (slot pancing di rekaman).
+		-- Slot lain (ikan, item) TIDAK dihitung, jadi memegang benda lain tidak memicu lemparan.
+		local function rodReadyManual(): boolean
+			if castPromptShown() == true then return true end
+			if guiOn("RodGauge") then return true end
+			local ch: any = player.Character
+			local tool: any = ch and ch:FindFirstChildOfClass("Tool")
+			if tool then
+				local n = string.lower(tool.Name)
+				for _, w in ipairs({ "rod", "pancing", "fishing", "reel", "pole" }) do
+					if string.find(n, w, 1, true) then return true end
+				end
+				return false
+			end
+			local hud: any = playerGui:FindFirstChild("HudHotbar")
+			local bar: any = hud and hud:FindFirstChild("Bar")
+			local s1: any = bar and bar:FindFirstChild("Slot1")
+			local h: any = s1 and s1:FindFirstChild("Held")
+			return (h and h:IsA("GuiObject") and h.Visible) and true or false
+		end
+
+		-- ---------- satu siklus: pegang -> lempar -> tunggu gigitan -> tarik ----------
+		local function cycle()
+			ensureRemote()
+			if fightOn() then fight() return end
+			if not DS.AUTO_EQUIP and not rodReadyManual() then
+				-- [MANUAL PANCING] tidak menekan tombol 1 dan tidak mengklik apa pun: diam sampai pancing dipegang manual
+				setMsg("Menunggu Anda memegang pancing (tekan 1 sendiri). Setelah itu script yang melempar.")
+				task.wait(0.2)
+				return
+			end
+			if DS.AUTO_EQUIP and not rodInHand() then
+				-- [FIX] dulu: bila pancing tidak terdeteksi dipegang dan tombol 1 baru ditekan <8 dtk lalu, script
+				-- diam & tidak pernah melempar. Sekarang tetap mencoba melempar (tombol 1 TIDAK ditekan lagi).
+				if not equipRod() then
+					local _, det = rodDetail()
+					setMsg("Pancing belum terdeteksi dipegang (" .. det .. "), tetap mencoba melempar...")
+					task.wait(0.3)
+				end
+				if not state.autoDeepSea or unloaded then return end
+			end
+			local _, det2 = rodDetail()
+			setMsg("Melempar pancing [" .. det2 .. " prompt=" .. tostring(castPromptShown()) .. "] input: " .. DS.CAST_INPUT .. ", tahan " .. string.format("%.2f", DS.HOLD_CAST) .. " dtk...")
+			DS.biteAt = nil
+			local clean = castHold()
+			if not state.autoDeepSea or unloaded then return end
+			-- [FIX] konfirmasi lemparan: tunggu server merespons / fight muncul. Tanpa ini status langsung
+			-- "Menunggu ikan menggigit" walau pancing belum terlempar (klik tidak masuk, ada prompt Sit, dll).
+			local relT = os.clock()
+			local landed = false
+			setMsg("Menunggu lemparan terkonfirmasi...")
+			local hidSince: number? = nil
+			local promptOk = false -- true = lemparan dikonfirmasi lewat tulisan "Hold to cast" yang hilang
+			while state.autoDeepSea and not unloaded and os.clock() - relT < 3 do
+				if fightOn() then landed = true break end
+				local ps = castPromptShown()
+				if ps == false then
+					hidSince = hidSince or os.clock()
+					if os.clock() - hidSince >= 0.6 then landed, promptOk = true, true break end
+				else
+					hidSince = nil
+					-- tulisan tidak ditemukan di GUI: pakai event server sebagai cadangan
+					if ps == nil and DS.lastEventAt and DS.lastEventAt >= relT - 0.05 then landed = true break end
+				end
+				task.wait(0.05)
+			end
+			if not state.autoDeepSea or unloaded then return end
+			if landed then
+				DS.failCasts = 0
+			else
+				DS.failCasts += 1
+				-- cadangan: bila lemparan bersih tapi server memang tidak pernah kirim event, setelah 3x percobaan anggap terlempar
+				if clean and DS.failCasts >= 3 then
+					landed = true
+				else
+					-- [FIX] JANGAN ganti ke mouse1press otomatis: klik itu jatuh di posisi kursor ASLI (bisa tepat di
+					-- toggle panel ini, sehingga toggle ON/OFF sendiri). Input hanya lewat VIM (klik di tengah layar game).
+					setMsg("Pancing belum terlempar (cek posisi / jangan di prompt Sit). Coba lagi... (" .. DS.failCasts .. ")")
+					task.wait(1.5)
+					return
+				end
+			end
+			local t0 = os.clock()
+			local rod0 = rodHeldStrict()
+			local shownSince: number? = nil
+			local lostAt: number? = nil
+			local aborted = false
+			while state.autoDeepSea and not unloaded and os.clock() - t0 < DS.BITE_TIMEOUT do
+				if fightOn() or (DS.biteAt and DS.biteAt >= t0 - 0.2) then break end
+				local nowW = os.clock()
+				-- [FIX] "Hold to cast" muncul lagi (umpan ditarik / lemparan batal) -> jangan terus "menunggu ikan"
+				if promptOk and castPromptShown() == true then
+					shownSince = shownSince or nowW
+					if nowW - shownSince > 1.2 then aborted = true break end
+				else
+					shownSince = nil
+				end
+				-- [FIX] pancing disimpan (tidak dipegang lagi) -> batal
+				if rod0 and not rodHeldStrict() then
+					lostAt = lostAt or nowW
+					if nowW - lostAt > 1.5 then aborted = true break end
+				else
+					lostAt = nil
+				end
+				setMsg(string.format("Menunggu ikan menggigit... %d dtk", math.floor(nowW - t0)))
+				task.wait(0.2)
+			end
+			if aborted then
+				setMsg("Lemparan batal / pancing disimpan. Mengulang...")
+				task.wait(0.8)
+				return
+			end
+			if not state.autoDeepSea or unloaded then return end
+			local w0 = os.clock()
+			while not fightOn() and os.clock() - w0 < 1.5 and DS.biteAt do task.wait(0.05) end
+			if fightOn() then
+				fight()
+			else
+				setMsg("Tidak ada gigitan, tarik umpan & lempar ulang...")
+				clickOnce()
+				task.wait(2.5)
+			end
+		end
+
+		local function startLoop()
+			if DS.running then return end
+			DS.running = true
+			task.spawn(function()
+				while state.autoDeepSea and not unloaded do
+					local ok, err = pcall(cycle)
+					if not ok then
+						DS.err = tostring(err)
+						setMsg("Error: " .. DS.err)
+						task.wait(1.5)
+					end
+					task.wait(0.1)
+				end
+				releaseHold()
+				DS.running = false
+			end)
+		end
+
+		effects.autoDeepSea = function(on: boolean)
+			if on then
+				DS.err = nil
+				DS.equipTries = 0
+				setMsg("Aktif. Pegang pancing sendiri (tombol 1); setelah itu lempar, Strike, tarik & Heave diurus otomatis.")
+				toast("Auto Deep Sea: ON")
+				startLoop()
+			else
+				setMsg("Dimatikan.")
+				toast("Auto Deep Sea: OFF")
+				releaseHold()
+			end
+		end
+
+		-- ---------- salin struktur GUI (untuk memastikan pembacaan prompt tarik) ----------
+		local function dumpFight(): string
+			local out: { string } = {}
+			out[#out + 1] = "== DEEP SEA: STRUKTUR FIGHT GUI == GameId=" .. tostring(game.GameId) .. " | " .. os.date("%Y-%m-%d %H:%M:%S")
+			out[#out + 1] = "remote: " .. (DS.remote and DS.remote:GetFullName() or "TIDAK KETEMU")
+			local _, rdet = rodDetail()
+			out[#out + 1] = "pancing dipegang: " .. tostring(rodInHand()) .. " (" .. rdet .. ") | fight aktif: " .. tostring(fightOn()) .. " | input lempar: " .. tostring(DS.CAST_INPUT) .. " | 'Hold to cast' tampil: " .. tostring(castPromptShown())
+			local k, h = scanPrompt()
+			out[#out + 1] = "terbaca: tombol=" .. tostring(k) .. " heave=" .. tostring(h)
+			for _, name in ipairs(DS.GUIS) do
+				local g: any = playerGui:FindFirstChild(name)
+				if not g then
+					out[#out + 1] = name .. ": (tidak ada di PlayerGui)"
+				else
+					local en, ad = "-", "-"
+					pcall(function() en = tostring((g :: any).Enabled) end)
+					pcall(function() ad = tostring((g :: any).Adornee) end)
+					out[#out + 1] = string.format("%s [%s] aktif=%s enabled=%s adornee=%s", name, g.ClassName, tostring(guiOn(name)), en, ad)
+					local n = 0
+					local base = #g:GetFullName() + 2
+					for _, d in ipairs(g:GetDescendants()) do
+						n += 1
+						if n > 120 then
+							out[#out + 1] = "  ... (dipotong)"
+							break
+						end
+						local extra, vis, pos = "", "-", ""
+						if d:IsA("TextLabel") or d:IsA("TextButton") then
+							extra = ' teks="' .. tostring(d.Text) .. '"'
+						elseif d:IsA("ImageLabel") or d:IsA("ImageButton") then
+							extra = " img=" .. tostring(d.Image)
+						end
+						if d:IsA("GuiObject") then
+							vis = tostring(d.Visible)
+							pos = string.format(" pos=%d,%d ukuran=%d,%d rot=%d", math.floor(d.AbsolutePosition.X), math.floor(d.AbsolutePosition.Y), math.floor(d.AbsoluteSize.X), math.floor(d.AbsoluteSize.Y), math.floor(d.Rotation))
+						end
+						out[#out + 1] = string.format("  %s [%s] vis=%s%s%s", string.sub(d:GetFullName(), base), d.ClassName, vis, pos, extra)
+					end
+				end
+			end
+			out[#out + 1] = "-- event server terakhir (FishingRemote) + log tekanan --"
+			for _, l in ipairs(DS.log) do out[#out + 1] = l end
+			out[#out + 1] = "-- rekaman perubahan GUI Fight (animasi bar / tulisan Perfect-Good) --"
+			for _, l in ipairs(DS.rec) do out[#out + 1] = l end
+			return table.concat(out, "\n")
+		end
+
+		local modeBtn = makeButton(card, 0, "", T.off, 26)
+		modeBtn.Position = UDim2.fromOffset(14, 120)
+		modeBtn.Size = UDim2.new(1, -28, 0, 26)
+		modeBtn.TextSize = 12
+		hover(modeBtn, T.off)
+		local function showMode()
+			modeBtn.Text = "Cara tarik: " .. DS.PULL_MODE .. "  (ketuk untuk ganti)"
+		end
+		showMode()
+		modeBtn.MouseButton1Click:Connect(function()
+			local idx = table.find(MODES, DS.PULL_MODE) or 1
+			DS.PULL_MODE = MODES[idx % #MODES + 1]
+			showMode()
+			toast("Cara tarik: " .. DS.PULL_MODE)
+		end)
+
+		local copyBtn = makeButton(card, 0, "Salin struktur Fight GUI", T.off, 26)
+		copyBtn.Position = UDim2.fromOffset(14, 152)
+		copyBtn.Size = UDim2.new(1, -28, 0, 26)
+		copyBtn.TextSize = 12
+		hover(copyBtn, T.off)
+		copyBtn.MouseButton1Click:Connect(function()
+			ensureRemote()
+			local dump = dumpFight()
+			local clip: any = setclipboard or toclipboard or set_clipboard
+			if clip then
+				pcall(clip, dump)
+				toast("Struktur Fight GUI disalin")
+			else
+				print(dump)
+				toast("Executor tidak punya clipboard: struktur dicetak di console (F9)")
+			end
+		end)
+
+		ensureRemote()
+	end
+
 	-- Rekam Reel & Auto Turkey hanya dibuat di game yang GameId-nya ada di settings.reelGameIds
 	if settings.reelOk then
 		buildReel()
 		buildTurkey()
+	end
+	-- Auto Deep Sea hanya dibuat di game yang GameId-nya ada di settings.deepSeaGameIds
+	if settings.deepSeaOk then
+		buildDeepSea()
 	end
 end
 
