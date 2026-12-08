@@ -11425,7 +11425,7 @@ do
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
 		local AR_DEBUG = true      -- cetak keputusan Sedang per beat ke console (F9); ubah ke false bila sudah tidak perlu
 		local AR_MODES = { cepat = true, sedang = true, pelan = true }
-		AR.mode = "cepat"
+		AR.mode = "sedang" -- selalu mulai di Sedang setiap script di-load (pilihan mode tidak disimpan)
 		AR.streakMax = 3 -- Mode Sedang: setelah klik langsung berturut-turut sebanyak ini, beat berikutnya WAJIB muter dulu / miss
 		AR.forceMax = 2  -- putaran paksa: acak 1..forceMax putaran (bisa diatur di kartu "Putaran Paksa")
 		AR.spinDecay = 0.5 -- makin kecil = makin condong ke 1 putaran
@@ -11459,10 +11459,6 @@ do
 		AR.spinRunMax = 2      -- Mode Sedang: bila barier sudah 2x berturut-turut menghasilkan putaran paksa, barier berikutnya OTOMATIS miss sengaja (sampai jatah missMax habis; sisanya putaran paksa)
 		AR.spinRun = 0
 		AR.missCount = 0
-		do
-			local okL, saved = pcall(function() return settings.load("reel_mode.json") end)
-			if okL and type(saved) == "table" and AR_MODES[saved.mode] then AR.mode = saved.mode end
-		end
 		-- Putaran paksa (mode Sedang) tersimpan otomatis di reel_forcespin.json; dimuat lagi tiap script dijalankan
 		do
 			local okF, savedF = pcall(function() return settings.load("reel_forcespin.json") end)
@@ -11796,9 +11792,6 @@ do
 					AR.mode = m
 					paint()
 					toast("Auto Reel: mode " .. label[m])
-					pcall(function()
-						settings.save("reel_mode.json", game:GetService("HttpService"):JSONEncode({ mode = m }))
-					end)
 				end)
 			end
 			paint()
