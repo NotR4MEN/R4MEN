@@ -9288,6 +9288,7 @@ local offAllBtn = makeButton(settingsPage, 300, "Matikan Semua Fitur", T.accent,
 hover(offAllBtn, T.accent)
 offAllBtn.MouseButton1Click:Connect(function()
 	disableAllFeatures()
+	pcall(function() settings.save("reel_auto.json", game:GetService("HttpService"):JSONEncode({ on = false })) end) -- [AUTO SAVE]
 end)
 
 local unloadBtn = makeButton(settingsPage, 301, "Unload & Bersihkan Semua", T.off, 40)
@@ -11418,7 +11419,7 @@ do
 		-- pelan  = selalu biarkan jarum muter satu putaran penuh dulu, lalu klik + sedikit jeda acak.
 		-- Jeda acak kecil (detik) aman karena jendela kena selebar sekitar +-40 derajat (+-0,08 detik).
 		local AR_MID_MIN = 0.25
-		local AR_MID_CHANCE = 0.0 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
+		local AR_MID_CHANCE = 0 -- peluang mode Sedang "muter dulu" (0.67 = 67% muter dulu, 33% langsung klik di lintasan pertama)
 		local AR_MID_FRAC = 0      -- ambang "terlalu cepat" = min(AR_MID_MIN, putaran * AR_MID_FRAC); 0 = dimatikan, jadi peluang murni AR_MID_CHANCE (naikkan ke 0.25 bila mau ada pemaksaan muter saat lintasan pertama terlalu mepet)
 		local AR_MID_MINWAIT = 0.8 -- detik (tetap, tidak ada menu lagi): bila memutuskan "muter dulu", total tunggu minimal segini (jarum kencang di bos = beberapa putaran, jarum lambat = 1 putaran)
 		local AR_RETRY_MAX = 3     -- maksimal jadwal ulang watchdog per beat bila server tidak membalas
@@ -11565,7 +11566,7 @@ do
 						else
 							-- total tunggu (detik nyata) sebelum klik: AR_MID_MINWAIT
 							local minWait = AR_MID_MINWAIT
-							k = math.min(60, math.max(1, math.ceil((minWait - first) / period)))
+							k = math.clamp(math.ceil((minWait - first) / period), 1, AR.forceMax) -- [FIX] ikut batas menu Putaran Paksa
 							if forced then
 								-- streak penuh: jeda paksa yang benar-benar terlihat (detik), minimal forceMax putaran acak
 								local fx = AR.forceMinSec + math.random() * (AR.forceMaxSec - AR.forceMinSec)
@@ -11704,6 +11705,8 @@ do
 
 		effects.autoReel = function(on: boolean)
 			AR.token += 1
+			-- [AUTO SAVE] simpan pilihan terakhir ON / OFF
+			pcall(function() settings.save("reel_auto.json", game:GetService("HttpService"):JSONEncode({ on = on })) end)
 			if on then
 				arHook()
 				if AR_DEBUG then print("[AutoReel v4] aktif, mode = " .. tostring(AR.mode) .. (AR.mode ~= "sedang" and " (pengaman streak & profil bos HANYA jalan di mode Sedang)" or "")) end
@@ -11734,6 +11737,12 @@ do
 		arLbl = addToggleCard(page, 32, "Auto Reel",
 			"Klik beat otomatis setelah ikan kena. Menembak tetap manual.",
 			"autoReel")
+
+		-- [AUTO SAVE] nyalakan lagi bila terakhir kali ON
+		do
+			local okA, savedA = pcall(function() return settings.load("reel_auto.json") end)
+			if okA and type(savedA) == "table" and savedA.on == true then setFeature("autoReel", true) end
+		end
 
 		-- ---------- Kartu mode kecepatan Auto Reel: Pelan / Sedang / Cepat ----------
 		do
